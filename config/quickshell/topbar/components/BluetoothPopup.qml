@@ -67,7 +67,11 @@ Item {
         return popup.btScanning ? "Scanning for devices…" : "On — no devices connected";
     }
 
-    function prepare() { popup.requestScan(); }
+    // Re-visiting this popup during a cycle must not restart discovery.
+    function prepare() {
+        if (!popup.wantScan)
+            popup.requestScan();
+    }
 
     function cleanup() {
         popup.wantScan = false;

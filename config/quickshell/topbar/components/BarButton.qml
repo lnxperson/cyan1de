@@ -58,10 +58,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 7
+        radius: Theme.controlRadiusFor(width, height)
         color: root.active
-            ? Theme.active
-            : (mouse.containsMouse ? Theme.hover : "transparent")
+            ? Theme.barActive
+            : (mouse.containsMouse ? Theme.barHover : "transparent")
 
         Behavior on color { ColorAnimation { duration: Theme.motionFast } }
     }
@@ -107,9 +107,9 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: root.active ? Theme.active : Theme.surfaceAlt
+                color: root.active ? Theme.barActive : Theme.barSurfaceAlt
                 border.width: 1
-                border.color: root.active ? Theme.accent : Theme.border
+                border.color: root.active ? Theme.barInk : Theme.barBorder
 
                 Behavior on color { ColorAnimation { duration: Theme.motionFast } }
                 Behavior on border.color { ColorAnimation { duration: Theme.motionFast } }
@@ -121,7 +121,7 @@ Item {
                 font.family: Theme.mono
                 font.pixelSize: 10
                 font.weight: Font.DemiBold
-                color: root.active ? Theme.accentSoft : Theme.text
+                color: Theme.barInk
 
                 Behavior on color { ColorAnimation { duration: Theme.motionFast } }
             }
@@ -133,7 +133,7 @@ Item {
             text: root.icon
             font.family: Theme.font
             font.pixelSize: Theme.iconSize + 1
-            color: root.active ? Theme.accent : Theme.text
+            color: Theme.barInk
             anchors.verticalCenter: parent.verticalCenter
 
             Behavior on color { ColorAnimation { duration: Theme.motionFast } }
@@ -145,7 +145,7 @@ Item {
             text: root.label
             font.family: Theme.mono
             font.pixelSize: Theme.barFontSize
-            color: root.active ? Theme.accentSoft : Theme.text
+            color: Theme.barInk
             anchors.verticalCenter: parent.verticalCenter
 
             Behavior on color { ColorAnimation { duration: Theme.motionFast } }
@@ -161,9 +161,9 @@ Item {
         height: 18
         anchors.centerIn: parent
         radius: width / 2
-        color: root.active ? Theme.active : Theme.surfaceAlt
+        color: root.active ? Theme.barActive : Theme.barSurfaceAlt
         border.width: 1
-        border.color: root.active ? Theme.accent : Theme.border
+        border.color: root.active ? Theme.barInk : Theme.barBorder
         opacity: root.badgeText !== "" ? 1 : 0
         scale: root.badgeText !== "" ? 1 : Theme.motionEnterScale
 
@@ -181,7 +181,7 @@ Item {
             font.family: Theme.mono
             font.pixelSize: 10
             font.weight: Font.DemiBold
-            color: root.active ? Theme.accentSoft : Theme.text
+            color: Theme.barInk
 
             Behavior on color { ColorAnimation { duration: Theme.motionFast } }
         }
@@ -197,7 +197,7 @@ Item {
         text: root.icon
         font.family: Theme.font
         font.pixelSize: Theme.iconSize + 1
-        color: root.active ? Theme.accent : Theme.text
+        color: Theme.barInk
 
         Behavior on color { ColorAnimation { duration: Theme.motionFast } }
     }

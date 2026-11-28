@@ -28,7 +28,7 @@ Flow {
             anchors.centerIn: parent
             width: root.vertical ? 16 : 1
             height: root.vertical ? 1 : 16
-            color: Theme.border
+            color: Theme.barBorder
         }
     }
 
@@ -46,10 +46,10 @@ Flow {
 
         Rectangle {
             anchors.fill: parent
-            radius: 7
-            color: Theme.active
+            radius: Theme.controlRadiusFor(width, height)
+            color: Theme.barActive
             border.width: 1
-            border.color: Theme.border
+            border.color: Theme.barBorder
         }
 
         Text {
@@ -57,7 +57,7 @@ Flow {
             text: "󰅶"
             font.family: Theme.mono
             font.pixelSize: 13
-            color: Theme.accentSoft
+            color: Theme.barInk
         }
     }
 
@@ -72,7 +72,7 @@ Flow {
             anchors.centerIn: parent
             width: root.vertical ? 16 : 1
             height: root.vertical ? 1 : 16
-            color: Theme.border
+            color: Theme.barBorder
         }
     }
 }

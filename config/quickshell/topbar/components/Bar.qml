@@ -128,21 +128,20 @@ PanelWindow {
 
     // Hide only the bar on the monitor whose active workspace is fullscreen.
     function fullscreenOnThisScreen() {
-        const workspaces = Hyprland.workspaces.values;
-        const monitor = screen ? Hyprland.monitorFor(screen) : null;
+        // Compare by name only. Calling Hyprland.monitorFor() here made this
+        // property depend on the window list, which includes this bar, so the
+        // visible binding fed back into itself.
+        const name = screen ? screen.name : "";
+        if (!name)
+            return false;
 
+        const workspaces = Hyprland.workspaces.values;
         for (let i = 0; i < workspaces.length; i++) {
             const workspace = workspaces[i];
             if (!workspace || !workspace.active || !workspace.hasFullscreen)
                 continue;
-
             const wsMonitor = workspace.monitor;
-            if (monitor && wsMonitor) {
-                if (wsMonitor.id === monitor.id || wsMonitor.name === monitor.name)
-                    return true;
-                continue;
-            }
-            if (screen && wsMonitor && wsMonitor.name === screen.name)
+            if (wsMonitor && wsMonitor.name === name)
                 return true;
         }
         return false;
@@ -218,11 +217,13 @@ PanelWindow {
     readonly property int pillPad: 7
     readonly property int contentInset: 12
     readonly property int sectionGap: 14
+    readonly property int sectionPillThickness: 26
 
     // Vertical bars flank their stacked sections with short rulers.
     readonly property int rulerGap: 4
     readonly property int rulerLength: Math.max(10, Theme.panelHeight - 12)
-    readonly property color rulerColor: Theme.pillBorder
+    readonly property color rulerColor: Theme.unifiedSectionPills
+        ? Theme.barBorder : Theme.pillBorder
 
     // Popups look up their buttons by element key, so moving an element does
     // not break its popup anchor.
@@ -354,35 +355,6 @@ PanelWindow {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    function actionIconPoint(popup) {
-        const key = bar.popupActionKey(popup);
-        if (!key)
-            return null;
-        const item = bar.elementButton(key);
-        if (!item)
-            return null;
-        const icon = item.activeIconItem && item.activeIconItem.visible
-            ? item.activeIconItem : item;
-        const p = item.mapToItem(bar.contentItem,
-            item.iconVisualCenterX(), icon.height / 2);
-        return Qt.point(p.x, p.y);
-    }
-
-    // Match the popup slide to the direction the bar's active-action indicator
-    // travels. Vertical bars use the vertical axis instead.
-    function actionSwitchMotion(from, to) {
-        const a = bar.actionIconPoint(from);
-        const b = bar.actionIconPoint(to);
-        if (!a || !b)
-            return { direction: 1, horizontal: !bar.vertical };
-
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        if (bar.vertical || Math.abs(dy) > Math.abs(dx))
-            return { direction: dy >= 0 ? 1 : -1, horizontal: false };
-        return { direction: dx >= 0 ? 1 : -1, horizontal: true };
-    }
-
     function togglePopup(popup) {
         if (activePopup === popup) {
             closePopup();
@@ -396,9 +368,7 @@ PanelWindow {
         const toKey = bar.popupActionKey(popup);
 
         if (fromKey && toKey) {
-            const motion = bar.actionSwitchMotion(activePopup, popup);
-            actionPopupHost.switchPopup(activePopup, popup,
-                motion.direction, motion.horizontal);
+            actionPopupHost.switchPopup(activePopup, popup);
             activePopup = popup;
         } else {
             if (activePopup)
@@ -1092,10 +1062,10 @@ PanelWindow {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 7
+                radius: Theme.controlRadiusFor(width, height)
                 color: calendarPopup.visible
-                    ? Theme.active
-                    : (mouse.containsMouse ? Theme.hover : "transparent")
+                    ? Theme.barActive
+                    : (mouse.containsMouse ? Theme.barHover : "transparent")
 
                 Behavior on color { ColorAnimation { duration: Theme.motionFast } }
             }
@@ -1111,7 +1081,7 @@ PanelWindow {
                     font.family: Theme.mono
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
-                    color: calendarPopup.visible ? Theme.accentSoft : Theme.text
+                    color: Theme.barInk
                 }
 
                 Text {
@@ -1119,14 +1089,14 @@ PanelWindow {
                     text: Qt.formatDateTime(clock.date, "MMM").toLowerCase()
                     font.family: Theme.mono
                     font.pixelSize: 9
-                    color: calendarPopup.visible ? Theme.accentSoft : Theme.subtext
+                    color: Theme.barMutedInk
                 }
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 16
                     height: 1
-                    color: calendarPopup.visible ? Theme.accent : Theme.border
+                    color: Theme.barBorder
                 }
 
                 Column {
@@ -1141,7 +1111,7 @@ PanelWindow {
                         font.family: Theme.mono
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
-                        color: calendarPopup.visible ? Theme.accentSoft : Theme.text
+                        color: Theme.barInk
                     }
 
                     Text {
@@ -1150,7 +1120,7 @@ PanelWindow {
                         font.family: Theme.mono
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
-                        color: calendarPopup.visible ? Theme.accentSoft : Theme.text
+                        color: Theme.barInk
                     }
                 }
             }
@@ -1164,9 +1134,9 @@ PanelWindow {
                 width: 16
                 height: 16
                 radius: width / 2
-                color: Theme.surfaceAlt
+                color: Theme.barSurfaceAlt
                 border.width: 1
-                border.color: calendarPopup.visible ? Theme.accent : Theme.border
+                border.color: Theme.barBorder
 
                 Text {
                     anchors.centerIn: parent
@@ -1174,7 +1144,7 @@ PanelWindow {
                     font.family: Theme.mono
                     font.pixelSize: 9
                     font.weight: Font.DemiBold
-                    color: calendarPopup.visible ? Theme.accentSoft : Theme.text
+                    color: Theme.barInk
                 }
             }
 
@@ -1222,7 +1192,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: bar.vertical ? 16 : 1
                     height: bar.vertical ? 1 : 16
-                    color: Theme.border
+                    color: Theme.barBorder
                 }
             }
         }
@@ -1349,7 +1319,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: bar.vertical ? 16 : 1
                     height: bar.vertical ? 1 : 16
-                    color: Theme.border
+                    color: Theme.barBorder
                 }
             }
 
@@ -1548,6 +1518,69 @@ PanelWindow {
         }
     }
 
+    // Unified layouts keep the outer panel but wrap each visible section in a
+    // pill made from the panel colour, slightly lighter. Pills follow the
+    // section along the bar axis but keep a fixed 26px cross-section, so they
+    // slide with their controls while staying the same thickness (26px).
+    Repeater {
+        model: ["left", "center", "right"]
+
+        Rectangle {
+            property string sectionName: modelData
+            readonly property Item section: bar.sectionContent(sectionName)
+
+            visible: (bar.unified || bar.unifiedFade > 0.001)
+                && bar.sectionVisible(sectionName)
+            opacity: bar.unifiedFade
+            x: bar.vertical
+                ? bar.unifiedX
+                    + (bar.unifiedWidth - Math.min(bar.sectionPillThickness,
+                                                    bar.unifiedWidth)) / 2
+                : section.x - bar.pillPad
+            y: bar.vertical
+                ? section.y - bar.pillPad
+                : bar.unifiedY
+                    + (bar.unifiedHeight - Math.min(bar.sectionPillThickness,
+                                                     bar.unifiedHeight)) / 2
+            width: bar.vertical
+                ? Math.min(bar.sectionPillThickness, bar.unifiedWidth)
+                : section.implicitWidth + bar.pillPad * 2
+            height: bar.vertical
+                ? section.implicitHeight + bar.pillPad * 2
+                : Math.min(bar.sectionPillThickness, bar.unifiedHeight)
+            radius: Theme.pillRadius
+            color: Theme.unifiedSectionPillFill
+            border.width: 0
+            z: -1
+
+            Behavior on x {
+                NumberAnimation {
+                    duration: Theme.motionBase
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.motionBase
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on width {
+                NumberAnimation {
+                    duration: Theme.motionBase
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on height {
+                NumberAnimation {
+                    duration: Theme.motionBase
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
+        }
+    }
+
     Rectangle {
         id: islandBg
         visible: (bar.island || bar.islandFade > 0.001)
@@ -1678,7 +1711,7 @@ PanelWindow {
         width: bar.actionIndicatorRect.width
         height: bar.actionIndicatorRect.height
         radius: 2
-        color: Theme.accent
+        color: Theme.barInk
         opacity: bar.actionIndicatorVisible ? 1 : 0
         z: 2
 

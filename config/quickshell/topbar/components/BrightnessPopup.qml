@@ -16,7 +16,18 @@ Item {
     readonly property bool available: Brightness.available
     readonly property var displays: Brightness.displays
 
-    function prepare() { Brightness.refresh(); }
+    property int lastPrepareRefresh: 0
+
+    // A full refresh re-runs display detection (ddcutil), which is far too
+    // expensive to repeat on every SUPER+A cycle. Reuse the loaded display
+    // list and only re-detect occasionally or when nothing was found.
+    function prepare() {
+        const now = Date.now();
+        if (!Brightness.available || now - lastPrepareRefresh > 10000) {
+            Brightness.refresh();
+            lastPrepareRefresh = now;
+        }
+    }
     function cleanup() {}
     function open() { if (popup.host) popup.host.openPopup(popup); }
     function close() { if (popup.host) popup.host.closePopup(popup); }

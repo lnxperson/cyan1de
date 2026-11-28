@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Shared replay-buffer state for every bar instance. replay.sh writes a tiny
 // state file while its rolling buffer is running; the panel uses it to show a
-// gray pill in the recording slot with the configured buffer length.
+// pill-tinted chip in the recording slot with the configured buffer length.
 QtObject {
     id: root
 

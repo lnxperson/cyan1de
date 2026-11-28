@@ -91,10 +91,10 @@ Item {
         y: root.workspaceHighlightRect.y
         width: root.workspaceHighlightRect.width
         height: root.workspaceHighlightRect.height
-        radius: Math.min(Theme.controlRadius, height / 2)
-        color: Theme.active
+        radius: Theme.controlRadiusFor(width, height)
+        color: Theme.workspaceMarkerFill
         border.width: 1
-        border.color: Theme.accent
+        border.color: Theme.barBorder
         scale: 1.06
         opacity: root.workspaceHighlightVisible ? 1 : 0
 
@@ -159,9 +159,9 @@ Item {
                     anchors.centerIn: parent
                     width: 24
                     height: 22
-                    radius: Math.min(Theme.controlRadius, height / 2)
+                    radius: Theme.controlRadiusFor(width, height)
                     color: !button.focused && mouse.containsMouse
-                        ? Theme.hover : "transparent"
+                        ? Theme.barHover : "transparent"
                     border.width: 0
                     scale: !button.focused && mouse.containsMouse ? 1.03 : 1
 
@@ -183,8 +183,8 @@ Item {
                     color: button.urgent
                         ? Theme.red
                         : (button.focused
-                            ? Theme.accent
-                            : (button.occupied ? Theme.text : Theme.dim))
+                            ? Theme.barInk
+                            : (button.occupied ? Theme.barInk : Theme.barDimInk))
 
                     Behavior on color { ColorAnimation { duration: Theme.motionFast } }
                 }
@@ -197,7 +197,7 @@ Item {
                     width: 3
                     height: 3
                     radius: 1.5
-                    color: button.urgent ? Theme.red : Theme.subtext
+                    color: button.urgent ? Theme.red : Theme.barMutedInk
                     opacity: button.occupied && !button.focused ? 1 : 0
 
                     Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }

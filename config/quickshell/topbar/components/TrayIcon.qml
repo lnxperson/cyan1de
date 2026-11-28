@@ -21,8 +21,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 6
-        color: mouse.containsMouse ? Theme.hover : "transparent"
+        radius: Theme.controlRadiusFor(width, height)
+        color: mouse.containsMouse ? Theme.barHover : "transparent"
 
         Behavior on color { ColorAnimation { duration: Theme.motionFast } }
     }

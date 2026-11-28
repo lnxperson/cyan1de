@@ -191,6 +191,28 @@ QtObject {
     readonly property bool barUnifiedCorners: barLayout === "unifiedCorners"
         || barLayout === "unifiedWrap"
 
+    // Unified layouts wrap each section in a pill derived from the panel fill,
+    // just slightly lighter, so it reads as a subtle layer above the panel.
+    readonly property bool unifiedSectionPills: barLayout === "unified"
+        || barLayout === "unifiedCorners" || barLayout === "unifiedWrap"
+    readonly property color unifiedSectionPillFill: Qt.lighter(pillFill, 1.35)
+    readonly property color workspaceMarkerFill: Qt.darker(
+        unifiedSectionPills ? unifiedSectionPillFill : pillFill, 1.12)
+    // Replay status sits above the section pill, so it gets a slightly brighter
+    // shade of that same fill instead of a neutral gray.
+    readonly property color statusChipFill: Qt.lighter(
+        unifiedSectionPills ? unifiedSectionPillFill : pillFill, 1.12)
+
+    // Section content keeps the regular palette; popups are unaffected. These
+    // aliases exist so bar-only components can stay decoupled from the layout.
+    readonly property color barInk: text
+    readonly property color barMutedInk: subtext
+    readonly property color barDimInk: dim
+    readonly property color barHover: hover
+    readonly property color barActive: active
+    readonly property color barBorder: border
+    readonly property color barSurfaceAlt: surfaceAlt
+
     // Individually removable panel elements. Missing keys default to visible.
     readonly property bool showAppMenu: elementData.appMenu !== false
     readonly property bool showWorkspaces: elementData.workspaces !== false
@@ -231,6 +253,10 @@ QtObject {
     // Buttons and small controls scale with the panel radius while keeping
     // their proportions (12px panel radius -> 8px controls, like the default).
     readonly property int controlRadius: Math.round(panelRadius * 2 / 3)
+
+    function controlRadiusFor(width, height) {
+        return Math.min(controlRadius, Math.min(width, height) / 2);
+    }
 
     // Shared motion language: short, deliberate transitions with one easing
     // family across every Quickshell surface.

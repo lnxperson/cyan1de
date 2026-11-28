@@ -68,8 +68,8 @@ Rectangle {
         if (!root.active)
             return;
         root.reload();
-        if (!focusProbe.running)
-            focusProbe.running = true;
+        // The repeating timer already probes the focused monitor. Starting one
+        // here meant a hyprctl process on every action-popup switch.
     }
 
     function reload() {

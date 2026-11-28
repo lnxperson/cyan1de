@@ -26,21 +26,19 @@ PanelWindow {
     // Match the bar: fullscreen workspaces and maximized games on the currently
     // shown workspace should not get a frame either.
     readonly property bool fullscreenHere: {
-        const workspaces = Hyprland.workspaces.values;
-        const monitor = screen ? Hyprland.monitorFor(screen) : null;
+        // Name-only comparison avoids a binding loop: monitorFor() depends on
+        // Hyprland's window list, which includes this frame's own visibility.
+        const name = screen ? screen.name : "";
+        if (!name)
+            return false;
 
+        const workspaces = Hyprland.workspaces.values;
         for (let i = 0; i < workspaces.length; i++) {
             const workspace = workspaces[i];
             if (!workspace || !workspace.active || !workspace.hasFullscreen)
                 continue;
-
             const wsMonitor = workspace.monitor;
-            if (monitor && wsMonitor) {
-                if (wsMonitor.id === monitor.id || wsMonitor.name === monitor.name)
-                    return true;
-                continue;
-            }
-            if (screen && wsMonitor && wsMonitor.name === screen.name)
+            if (wsMonitor && wsMonitor.name === name)
                 return true;
         }
         return false;

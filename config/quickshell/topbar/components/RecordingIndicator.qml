@@ -3,14 +3,14 @@ import Quickshell
 
 // Compact status chip used inside the action status cluster before Bluetooth.
 // While recording it is red with a timer and click-to-stop; in replay mode it
-// is gray and shows the configured replay-buffer length instead.
+// uses a brighter shade of the pill fill and shows the replay-buffer length.
 Item {
     id: root
 
     property bool vertical: false
     property bool replayMode: false
 
-    readonly property color chipColor: root.replayMode ? Theme.dim : Theme.red
+    readonly property color chipColor: root.replayMode ? Theme.statusChipFill : Theme.red
 
     readonly property string timeText: {
         const total = root.replayMode
@@ -33,7 +33,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 7
+        radius: Theme.controlRadiusFor(width, height)
         color: root.replayMode
             ? root.chipColor
             : (mouse.containsMouse ? "#f06a6a" : root.chipColor)

@@ -18,19 +18,13 @@ Rectangle {
     property bool manageWindow: true
     property real reveal: 0
     property bool closing: false
+    // The frame appears first; content is revealed once the opening animation
+    // is nearly finished.
+    readonly property bool contentRevealed: root.reveal > 0.8
 
-    // Action-section switches slide the content sideways instead of fading one
-    // whole window out and another in. The direction and axis follow the
-    // movement of the sliding action indicator in the bar.
-    property bool sliding: false
-    property bool slideHorizontal: true
-    property real contentSlideOffset: 0
-    // During a switch the incoming surface is transparent, so the outgoing
-    // rounded surface is the only background until the slide finishes.
-    property bool backgroundHidden: false
-    // The restore at the end of a switch must be instant; animating it made the
-    // panel fade in after the outgoing surface was already hidden.
-    property bool instantBackground: false
+    // A switch snaps the frame instead of replaying the opening scale/fade on
+    // the incoming panel. Fresh opens keep the normal reveal animation.
+    property bool instantReveal: false
     property int hideDelay: Theme.motionFast + 20
 
     // Keyboard navigation lives here so every popup gets the same Tab/arrow
@@ -55,8 +49,8 @@ Rectangle {
         : (root.attachEdge === "bottom" ? Theme.motionEnterOffset : 0)
 
     radius: Theme.panelRadius
-    color: root.backgroundHidden ? "transparent" : Theme.popupFill(Theme.surface)
-    border.width: root.backgroundHidden ? 0 : 1
+    color: Theme.popupFill(Theme.surface)
+    border.width: 1
     border.color: Theme.border
 
     opacity: root.reveal
@@ -67,27 +61,11 @@ Rectangle {
     }
 
     Behavior on reveal {
+        enabled: !root.instantReveal
         NumberAnimation {
             duration: root.closing ? Theme.motionFast : Theme.motionBase
             easing.type: Easing.OutCubic
         }
-    }
-
-    Behavior on contentSlideOffset {
-        enabled: root.sliding
-        NumberAnimation {
-            duration: Theme.motionBase
-            easing.type: Easing.OutCubic
-        }
-    }
-
-    Behavior on color {
-        enabled: !root.instantBackground
-        ColorAnimation { duration: Theme.motionFast }
-    }
-    Behavior on border.color {
-        enabled: !root.instantBackground
-        ColorAnimation { duration: Theme.motionFast }
     }
 
     function focusedItem() {
@@ -319,14 +297,11 @@ Rectangle {
         root.handleKey(event);
     }
 
+    // Wait for the frame to finish opening before rebuilding keyboard focus.
     Timer {
-        id: restoreBackgroundTimer
+        id: openFocusTimer
         interval: Theme.motionBase + 20
-        onTriggered: {
-            root.instantBackground = true;
-            root.backgroundHidden = false;
-            Qt.callLater(function () { root.instantBackground = false; });
-        }
+        onTriggered: root.focusFirst()
     }
 
     Timer {
@@ -342,10 +317,7 @@ Rectangle {
                     root.window.visible = false;
             }
             root.closing = false;
-            root.sliding = false;
-            root.contentSlideOffset = 0;
-            root.backgroundHidden = false;
-            root.instantBackground = false;
+            root.instantReveal = false;
             root.showFocusOutline = false;
             root.z = 1;
         }
@@ -358,76 +330,25 @@ Rectangle {
             root.window.visible = true;
     }
 
-    function slideDistance(horizontal) {
-        return horizontal ? root.width : root.height;
-    }
-
     function open() {
         hideTimer.stop();
         root.closing = false;
-        root.sliding = false;
-        root.contentSlideOffset = 0;
-        root.backgroundHidden = false;
-        root.instantBackground = false;
+        root.instantReveal = false;
         root.showFocusOutline = false;
         root.z = 1;
-        restoreBackgroundTimer.stop();
         root.hideDelay = Theme.motionFast + 20;
         root.ensureVisible();
         root.reveal = 1;
-        Qt.callLater(root.focusFirst);
+        openFocusTimer.restart();
     }
 
     function close() {
         if (!root.window || !root.window.visible || root.closing)
             return;
+        openFocusTimer.stop();
         root.closing = true;
         root.hideDelay = Theme.motionFast + 20;
         root.reveal = 0;
-        root.clearKeyboardFocus();
-        hideTimer.start();
-    }
-
-    // Bring the incoming content in from the side the action indicator is
-    // travelling from. The rounded surface itself stays put so the panel
-    // corners never turn square mid-slide.
-    function slideIn(direction, horizontal) {
-        hideTimer.stop();
-        restoreBackgroundTimer.stop();
-        root.closing = false;
-        root.hideDelay = Theme.motionBase + 30;
-        root.slideHorizontal = horizontal;
-        root.sliding = false;
-        root.backgroundHidden = true;
-        root.instantBackground = false;
-        root.showFocusOutline = false;
-        root.contentSlideOffset = direction * root.slideDistance(horizontal);
-        root.sliding = true;
-        root.z = 2;
-        root.ensureVisible();
-        root.reveal = 1;
-        Qt.callLater(root.focusFirst);
-        Qt.callLater(function () {
-            if (root.sliding)
-                root.contentSlideOffset = 0;
-        });
-        restoreBackgroundTimer.start();
-    }
-
-    // Move the previous content out in the same direction. Both rounded
-    // backgrounds stay stacked, so the visible panel keeps one clean outline.
-    function slideOut(direction, horizontal) {
-        if (!root.window || !root.window.visible || root.closing)
-            return;
-        root.closing = true;
-        root.hideDelay = Theme.motionBase + 30;
-        restoreBackgroundTimer.stop();
-        root.slideHorizontal = horizontal;
-        root.sliding = true;
-        root.backgroundHidden = false;
-        root.instantBackground = false;
-        root.z = 1;
-        root.contentSlideOffset = -direction * root.slideDistance(horizontal);
         root.clearKeyboardFocus();
         hideTimer.start();
     }
@@ -436,13 +357,10 @@ Rectangle {
     // the compositor dismissing it. Keeps the next open animated.
     function reset() {
         hideTimer.stop();
+        openFocusTimer.stop();
         root.closing = false;
-        root.sliding = false;
-        root.contentSlideOffset = 0;
-        root.backgroundHidden = false;
-        root.instantBackground = false;
+        root.instantReveal = false;
         root.showFocusOutline = false;
-        restoreBackgroundTimer.stop();
         root.z = 1;
         root.reveal = 0;
         root.clearKeyboardFocus();
@@ -455,11 +373,11 @@ Rectangle {
         z: -1
         radius: parent.radius + 1
         color: "#55000000"
-        visible: !root.backgroundHidden
     }
 
     Flickable {
         id: flick
+        visible: root.contentRevealed
         anchors {
             fill: parent
             margins: root.padding
@@ -475,13 +393,6 @@ Rectangle {
             width: flick.width
             height: Math.max(flick.height, implicitHeight)
             spacing: 12
-
-            // Sliding the content inside the stationary clipped viewport keeps
-            // the rounded surface outline fixed during action switches.
-            transform: Translate {
-                x: root.slideHorizontal ? root.contentSlideOffset : 0
-                y: root.slideHorizontal ? 0 : root.contentSlideOffset
-            }
         }
     }
 
@@ -490,6 +401,5 @@ Rectangle {
         radius: parent.radius
         reveal: root.reveal
         active: root.reveal > 0 && (!root.window || root.window.visible)
-        visible: !root.backgroundHidden
     }
 }

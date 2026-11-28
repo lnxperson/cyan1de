@@ -102,7 +102,7 @@ list_backlights() {
 }
 
 clean_monitor_label() {
-    # VENDOR:MODEL:serial -> VENDOR MODEL
+    # AOC:C27G4Z:serial -> AOC C27G4Z
     sed -e 's/:[^:]*$//' -e 's/:/ /g'
 }
 

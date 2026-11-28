@@ -43,8 +43,10 @@ Item {
         return null;
     }
 
+    // Only enable the scanner once per action-host session; repeated writes
+    // on every switch made cycling through sections expensive.
     function prepare() {
-        if (popup.wifiDevice)
+        if (popup.wifiDevice && !popup.wifiDevice.scannerEnabled)
             popup.wifiDevice.scannerEnabled = true;
     }
 

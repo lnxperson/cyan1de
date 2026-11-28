@@ -1,10 +1,9 @@
 import QtQuick
 import Quickshell
 
-// One persistent popup surface for the six action-section popups. Keeping the
-// window mapped and the content items alive removes the compositor map/unmap
-// and QML construction that made switching between actions feel like a cold
-// start.
+// One persistent window holding all six action-section popups. Everything stays
+// loaded at a fixed position; switching is an instant visibility swap because
+// any animated surface here makes rendering stutter on this setup.
 PopupWindow {
     id: host
 
@@ -44,22 +43,8 @@ PopupWindow {
     readonly property var batteryPopup: batteryLoader.item
     readonly property var powerPopup: powerLoader.item
 
-    Loader {
-        id: volumeLoader
-        source: "VolumePopup.qml"
-        active: true
-        anchors.fill: parent
-        onLoaded: item.host = host
-    }
-
-    Loader {
-        id: brightnessLoader
-        source: "BrightnessPopup.qml"
-        active: true
-        anchors.fill: parent
-        onLoaded: item.host = host
-    }
-
+    // Every panel is loaded and stays at the same fixed position. Only one is
+    // visible at a time; the rounded popup frame itself never moves.
     Loader {
         id: bluetoothLoader
         source: "BluetoothPopup.qml"
@@ -71,6 +56,22 @@ PopupWindow {
     Loader {
         id: networkLoader
         source: "NetworkPopup.qml"
+        active: true
+        anchors.fill: parent
+        onLoaded: item.host = host
+    }
+
+    Loader {
+        id: volumeLoader
+        source: "VolumePopup.qml"
+        active: true
+        anchors.fill: parent
+        onLoaded: item.host = host
+    }
+
+    Loader {
+        id: brightnessLoader
+        source: "BrightnessPopup.qml"
         active: true
         anchors.fill: parent
         onLoaded: item.host = host
@@ -141,24 +142,40 @@ PopupWindow {
         content.popupSurface.open();
     }
 
-    function switchPopup(from, to, direction, horizontal) {
+    function switchPopup(from, to) {
         if (!from || !to || from === to)
             return;
 
-        host.cleanupContent(from);
+        // Instant swap: any animated surface in this window makes rendering
+        // stutter badly on this setup, so switching has no animation at all.
         host.activeKey = to.actionKey || "";
         host.activeContent = to;
         to.visible = true;
-        host.prepareContent(to);
+        from.visible = false;
 
-        from.popupSurface.slideOut(direction, horizontal);
-        to.popupSurface.slideIn(direction, horizontal);
+        to.popupSurface.instantReveal = true;
+        to.popupSurface.reveal = 1;
+        Qt.callLater(function () { to.popupSurface.instantReveal = false; });
+
+        host.prepareContent(to);
     }
 
     function closePopup(content) {
         if (!content)
             return;
-        host.cleanupContent(content);
+        // Switches no longer clean individual popups, so clean every action
+        // surface here to avoid leaving Bluetooth discovery or Wi-Fi scanning
+        // running after the host is dismissed.
+        for (let i = 0; i < host.contentKeys.length; i++) {
+            const item = host.contentFor(host.contentKeys[i]);
+            if (!item)
+                continue;
+            host.cleanupContent(item);
+            if (item !== content && item.visible) {
+                item.popupSurface.reset();
+                item.visible = false;
+            }
+        }
         content.popupSurface.close();
         if (host.activeContent === content) {
             host.activeContent = null;
