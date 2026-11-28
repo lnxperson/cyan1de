@@ -40,7 +40,7 @@ The installer handles packages such as:
 - `nautilus`, `firefox`, `gnome-text-editor`, `loupe`, `papers`
 - `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`
 - `hyprpolkitagent`, `pavucontrol`
-- `brightnessctl`, `ddcutil`, `hyprshot`, `hyprsunset`, `hypridle`
+- `brightnessctl`, `ddcutil`, `hyprsunset`, `hypridle`
 - `playerctl`, `power-profiles-daemon`, `fprintd`
 - `bluez`, `bluez-utils`, `networkmanager`
 - `pipewire`, `wireplumber`
@@ -205,7 +205,7 @@ Hover any setting name for a short explanation of what it does. Ambiguous names 
 
 Settings live in `~/.config/quickshell/settings.json` for Quickshell and in Hyprland Lua files for compositor behavior.
 
-**Screen Capturing** settings are read directly by the capture helpers, so changes to folders, displays, resolution, frame rate, quality, audio levels, mutes and clip length take effect on the next capture without pressing Apply. The screenshot command is shared with the Programs page and is written when you press Apply. Apply is also needed for Hyprland/Quickshell appearance and keybinding changes.
+**Screen Capturing** settings are read directly by the capture helpers, so changes to folders, displays, resolution, frame rate, quality, audio levels, mutes and clip length take effect on the next capture without pressing Apply. Apply is needed for Hyprland/Quickshell appearance and keybinding changes.
 
 With **Organize by app folders** enabled, a recording is placed under its configured folder using the app active when recording starts, and a clip is placed under its configured folder using the app active when the clip is saved. For a named capture display, the most recently focused app on that display is used. Reverse-DNS app ids are shortened to readable names (`org.gnome.Nautilus` becomes `Nautilus`). If no app can be resolved, captures go to a `Base Profile` subfolder under the configured folder.
 
@@ -295,16 +295,16 @@ Alacritty, the terminal-first launcher actions, and the compact OSD make this a 
 | `Super + Shift + 1` … `Shift + 0` | Move window to workspace 1–10 |
 | `Super + F` | Toggle true fullscreen |
 | `Super + S` | Toggle scratchpad |
-| `Super + Shift + S` | Move window to scratchpad |
+| `Super + Alt + S` | Move window to scratchpad |
 | `Super + Arrow keys` | Focus neighboring window |
 | `Super + mouse_down` / `mouse_up` | Cycle workspaces |
 | `Super + left click` / `right click` | Drag or resize floating window |
-| `Print` | Region screenshot to clipboard |
-| `Ctrl + Print` | Full monitor screenshot |
-| `Shift + Print` | Region screenshot to file |
-| `Super + Alt + R` | Toggle screen recording |
-| `Super + Alt + V` | Save a clip |
-| `Super + Alt + B` | Toggle replay clips |
+| `Super + Shift + S` | Region screenshot to clipboard |
+| `Super + Shift + Ctrl + S` | Full monitor screenshot |
+| `Super + Ctrl + S` | Region screenshot to file |
+| `Super + Home` | Toggle screen recording |
+| `Home` | Save a clip |
+| `Ctrl + Home` | Toggle replay clips |
 | `Super + Alt + C` | Pick color and copy hex |
 | `Super + Alt + I` | Toggle idle inhibitor |
 | `Super + Alt + T` | Toggle light/dark theme |
@@ -313,7 +313,7 @@ Alacritty, the terminal-first launcher actions, and the compact OSD make this a 
 | `XF86MonBrightness*` | Display brightness |
 | `XF86KbdBrightness*` | Keyboard brightness |
 
-Screenshots use `hyprshot`; recordings use `wf-recorder`. Video encoding prefers NVIDIA NVENC, then VAAPI, with `libx264` only as a fallback. Replay clips are assembled with `ffmpeg` by stream-copying the already hardware-encoded rolling buffer in `XDG_RUNTIME_DIR`, so saving a clip does not run a second encode.
+Screenshots are captured natively in Quickshell with `ScreencopyView`; recordings use `wf-recorder`. Video encoding prefers NVIDIA NVENC, then VAAPI, with `libx264` only as a fallback. Replay clips are assembled with `ffmpeg` by stream-copying the already hardware-encoded rolling buffer in `XDG_RUNTIME_DIR`, so saving a clip does not run a second encode.
 
 ---
 

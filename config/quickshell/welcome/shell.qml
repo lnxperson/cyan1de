@@ -54,13 +54,13 @@ ShellRoot {
         {
             title: "SCRATCHPAD & SCREEN CAPTURE",
             items: [
-                { keys: "SUPER + S", text: "Toggle the scratchpad; SHIFT + S sends a window there." },
-                { keys: "PRINT", text: "Region screenshot to clipboard." },
-                { keys: "CTRL + PRINT", text: "Screenshot the active display." },
-                { keys: "SHIFT + PRINT", text: "Region screenshot to a file." },
-                { keys: "SUPER + ALT + R", text: "Start or stop a screen recording." },
-                { keys: "SUPER + ALT + V", text: "Save a clip." },
-                { keys: "SUPER + ALT + B", text: "Turn replay clips on or off." }
+                { keys: "SUPER + S", text: "Toggle the scratchpad; ALT + S sends a window there." },
+                { keys: "SUPER + SHIFT + S", text: "Region screenshot to clipboard." },
+                { keys: "SUPER + SHIFT + CTRL + S", text: "Screenshot the active display." },
+                { keys: "SUPER + CTRL + S", text: "Region screenshot to a file." },
+                { keys: "SUPER + HOME", text: "Start or stop a screen recording." },
+                { keys: "HOME", text: "Save a clip." },
+                { keys: "CTRL + HOME", text: "Turn replay clips on or off." }
             ]
         },
         {

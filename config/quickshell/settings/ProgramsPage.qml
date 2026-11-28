@@ -84,13 +84,6 @@ ColumnLayout {
             onEdited: value => root.app.setProgram("progPdfViewer", value)
         }
 
-        TextFieldRow {
-            Layout.fillWidth: true
-            label: "Screenshot"
-            value: root.app.displayProgram(root.app.progScreenshot)
-            placeholder: "hyprshot"
-            onEdited: value => root.app.setProgram("progScreenshot", value)
-        }
     }
 
     RowLayout {

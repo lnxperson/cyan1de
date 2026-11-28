@@ -9,7 +9,7 @@ local terminal    = programs.terminal
 local fileManager = programs.fileManager
 local menu        = programs.menu
 local browser	= programs.browser
-local captureShot = os.getenv("HOME") .. "/.config/quickshell/screenshot/capture.sh"
+local screenshot = "qs ipc -c topbar call screenshot"
 
 local mainMod = "SUPER" -- Super/Windows Key
 
@@ -62,11 +62,11 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc -c topbar call topbar power"), { de
 
 
 -- -----------------------------------------------------------------------------
--- Screenshots (Hyprshot)
+-- Screenshots (native ScreencopyView)
 -- -----------------------------------------------------------------------------
-hl.bind(mainMod .. " + SHIFT + S",            hl.dsp.exec_cmd(captureShot .. " clipboard"), { description = "Area selection to clipboard" })
-hl.bind(mainMod .. " + SHIFT + CTRL + S",     hl.dsp.exec_cmd(captureShot .. " output"), { description = "Full active display" })
-hl.bind(mainMod .. " + CTRL + S",    hl.dsp.exec_cmd(captureShot .. " region"), { description = "Area selection save to disk" })
+hl.bind(mainMod .. " + SHIFT + S",        hl.dsp.exec_cmd(screenshot .. " clipboard"), { description = "Area selection to clipboard" })
+hl.bind(mainMod .. " + SHIFT + CTRL + S", hl.dsp.exec_cmd(screenshot .. " output"), { description = "Full active display" })
+hl.bind(mainMod .. " + CTRL + S",         hl.dsp.exec_cmd(screenshot .. " region"), { description = "Area selection save to disk" })
 
 -- -----------------------------------------------------------------------------
 -- Navigation & Focus Controls

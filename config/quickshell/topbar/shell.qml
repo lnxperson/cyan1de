@@ -192,6 +192,26 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "screenshot"
+
+        function clipboard(): void {
+            ScreenshotService.clipboard();
+        }
+
+        function output(): void {
+            ScreenshotService.output();
+        }
+
+        function region(): void {
+            ScreenshotService.region();
+        }
+
+        function cancel(): void {
+            ScreenshotService.clear();
+        }
+    }
+
+    IpcHandler {
         target: "topbar"
 
         function cycleAction(): void {
@@ -251,6 +271,17 @@ ShellRoot {
         SoftwareDim {
             property var modelData
             screen: modelData
+        }
+    }
+
+    // Native screenshots get their own overlay-layer surface above everything.
+    Variants {
+        model: Quickshell.screens
+
+        ScreenshotOverlay {
+            property var modelData
+            screen: modelData
+            request: ScreenshotService.request
         }
     }
 }

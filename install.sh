@@ -92,7 +92,6 @@ PACKAGES=(
     pavucontrol
     brightnessctl
     ddcutil
-    hyprshot
     hyprsunset
     hypridle
     playerctl

@@ -805,22 +805,3 @@ capture_unique_file() {
     done
     printf '%s\n' "$file"
 }
-
-# Read programs.lua so the Programs page stays the single source of truth for
-# the screenshot utility. Unknown Lua expressions fall back to hyprshot.
-capture_screenshot_command() {
-    local lua="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland/programs.lua"
-    local raw value tail
-    raw="$(sed -n 's/^[[:space:]]*M\.screenshot[[:space:]]*=[[:space:]]*\(.*\)$/\1/p' "$lua" 2>/dev/null | head -n 1)"
-    raw="${raw%,}"
-    raw="${raw%;}"
-    if [[ "$raw" =~ ^\"(.*)\"$ ]]; then
-        printf '%s\n' "${BASH_REMATCH[1]}"
-    elif [[ "$raw" == *'os.getenv("HOME")'* && "$raw" == *'..'* ]]; then
-        tail="$(printf '%s\n' "$raw" \
-            | sed -n 's/.*\.\.[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
-        printf '%s%s\n' "$HOME" "$tail"
-    else
-        printf 'hyprshot\n'
-    fi
-}

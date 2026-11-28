@@ -12,6 +12,5 @@ M.browser = "firefox"
 M.textEditor = "gnome-text-editor"
 M.imageViewer = "loupe"
 M.pdfViewer = "papers"
-M.screenshot = "hyprshot"
 
 return M

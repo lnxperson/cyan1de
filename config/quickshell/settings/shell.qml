@@ -274,7 +274,6 @@ ShellRoot {
         add("Text editor", 9, "", "editor files");
         add("Image viewer", 9, "", "photos pictures");
         add("PDF viewer", 9, "", "documents");
-        add("Screenshot", 9, "", "capture hyprshot");
 
         // Environment
         add("Variable", 10, "", "env export key value");
@@ -318,7 +317,6 @@ ShellRoot {
         add("Screenshot folder", 12, "", "images pictures capture", "Folder used for screenshots saved to disk.");
         add("Screenshot format", 12, "", "png jpg image", "File format for screenshots saved to disk.");
         add("Copy screenshots", 12, "", "clipboard image", "Also copy file screenshots to the clipboard.");
-        add("Screenshot command", 12, "", "hyprshot utility", "Screenshot utility shared with the Programs page.");
 
         return out;
     }
@@ -699,7 +697,6 @@ ShellRoot {
     property string progTextEditor: "\"gnome-text-editor\""
     property string progImageViewer: "\"loupe\""
     property string progPdfViewer: "\"papers\""
-    property string progScreenshot: "\"hyprshot\""
 
     // Screen capturing. Paths stay portable (~/...) and scripts expand them.
     property bool captureAppFolders: false
@@ -2141,7 +2138,7 @@ ShellRoot {
         const command = String(item.command || "").toLowerCase();
         const key = root.friendlyKey(item.bind || "").toLowerCase();
 
-        if (/captureshot|screenshot\/capture\.sh|hyprshot/.test(command)
+        if (/call screenshot/.test(command)
             || /screenshot|screen ?shot/.test(label))
             return "SCREENSHOTS";
 
@@ -2232,7 +2229,6 @@ ShellRoot {
         progTextEditor = luaFieldRaw(t, "M.textEditor") || "\"gnome-text-editor\"";
         progImageViewer = luaFieldRaw(t, "M.imageViewer") || "\"loupe\"";
         progPdfViewer = luaFieldRaw(t, "M.pdfViewer") || "\"papers\"";
-        progScreenshot = luaFieldRaw(t, "M.screenshot") || "\"hyprshot\"";
     }
 
     // Autodetect outputs and their supported modes from Hyprland itself.
@@ -2933,8 +2929,7 @@ ShellRoot {
             + "M.browser = " + programValue(progBrowser) + "\n"
             + "M.textEditor = " + programValue(progTextEditor) + "\n"
             + "M.imageViewer = " + programValue(progImageViewer) + "\n"
-            + "M.pdfViewer = " + programValue(progPdfViewer) + "\n"
-            + "M.screenshot = " + programValue(progScreenshot) + "\n\n"
+            + "M.pdfViewer = " + programValue(progPdfViewer) + "\n\n"
             + "return M\n";
     }
 

@@ -376,14 +376,6 @@ ColumnLayout {
             checked: root.app.captureShotCopy
             onToggled: value => { root.app.captureShotCopy = value; root.app.queueSave() }
         }
-
-        TextFieldRow {
-            Layout.fillWidth: true
-            label: "Screenshot command"
-            value: root.app.displayProgram(root.app.progScreenshot)
-            placeholder: "hyprshot"
-            onEdited: value => root.app.setProgram("progScreenshot", value)
-        }
     }
 
     RowLayout {
