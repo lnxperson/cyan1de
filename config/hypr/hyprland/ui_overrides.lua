@@ -6,19 +6,19 @@
 
 hl.config({
     general = {
-        gaps_in = 5,
-        gaps_out = 5,
+        gaps_in = 7,
+        gaps_out = { top = 7, right = 14, bottom = 14, left = 14 },
         border_size = 1,
         col = {
-            active_border = { colors = { "rgb(0292e3)", "rgb(01d6be)" }, angle = 45 },
-            inactive_border = "rgb(0f3246)",
+            active_border = { colors = { "rgb(4c2379)", "rgb(4c347c)" }, angle = 45 },
+            inactive_border = "rgb(271641)",
         },
     },
     decoration = {
         rounding = 5,
         blur = {
             enabled = true,
-            size = 6,
+            size = 10,
         },
     },
 })

@@ -18,7 +18,7 @@ hl.config({
     -- Visual Effects (Rounding, Opacity, Shadows, Blur)
     -- -------------------------------------------------------------------------
     decoration = {
-        rounding_power = 10,   -- Corner curve sharpness
+        rounding_power = 5,   -- Corner curve sharpness
         active_opacity   = 1.0, -- Opacity of currently focused window
         inactive_opacity = 1.0, -- Opacity of background/unfocused windows
 

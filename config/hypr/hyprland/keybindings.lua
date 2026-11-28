@@ -48,9 +48,9 @@ hl.bind(mainMod .. " + period", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/q
 hl.bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/performance/toggle.sh"), { locked = true, description = "Toggle performance mode" }) -- Performance mode
 
 -- Screen capture and auxiliary actions
-hl.bind("SUPER + ALT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/toggle.sh"), { description = "Toggle screen recording" })
-hl.bind("SUPER + ALT + V", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/replay.sh clip"), { description = "Save a clip" })
-hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/clips.sh"), { description = "Toggle replay clips" })
+hl.bind(mainMod .. " + HOME", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/toggle.sh"), { description = "Toggle screen recording" })
+hl.bind("HOME", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/replay.sh clip"), { description = "Save a clip" })
+hl.bind("CTRL + HOME", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/recorder/clips.sh"), { description = "Toggle replay clips" })
 hl.bind("SUPER + ALT + C", hl.dsp.exec_cmd("hyprpicker -a"), { description = "Pick a color and copy its hex value" })
 hl.bind("SUPER + ALT + I", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/power/inhibit.sh"), { description = "Toggle idle inhibitor" })
 hl.bind("SUPER + ALT + T", hl.dsp.exec_cmd("qs ipc -c settings call settings toggleTheme"), { description = "Toggle light/dark theme" })
@@ -64,9 +64,9 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc -c topbar call topbar power"), { de
 -- -----------------------------------------------------------------------------
 -- Screenshots (Hyprshot)
 -- -----------------------------------------------------------------------------
-hl.bind("PRINT",            hl.dsp.exec_cmd(captureShot .. " clipboard"), { description = "Area selection to clipboard" })
-hl.bind("CTRL + PRINT",     hl.dsp.exec_cmd(captureShot .. " output"), { description = "Full active display" })
-hl.bind("SHIFT + PRINT",    hl.dsp.exec_cmd(captureShot .. " region"), { description = "Area selection save to disk" })
+hl.bind(mainMod .. " + SHIFT + S",            hl.dsp.exec_cmd(captureShot .. " clipboard"), { description = "Area selection to clipboard" })
+hl.bind(mainMod .. " + SHIFT + CTRL + S",     hl.dsp.exec_cmd(captureShot .. " output"), { description = "Full active display" })
+hl.bind(mainMod .. " + CTRL + S",    hl.dsp.exec_cmd(captureShot .. " region"), { description = "Area selection save to disk" })
 
 -- -----------------------------------------------------------------------------
 -- Navigation & Focus Controls
@@ -86,7 +86,7 @@ end
 
 -- Special Workspace (Scratchpad)
 hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"), { description = "Toggle scratchpad view" })            -- Toggle scratchpad view
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Move active window to scratchpad" }) -- Move active window to scratchpad
+hl.bind(mainMod .. " + ALT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Move active window to scratchpad" }) -- Move active window to scratchpad
 
 -- Scroll through existing workspaces with Super + Mouse Scroll Wheel
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Workspace e+1" })
