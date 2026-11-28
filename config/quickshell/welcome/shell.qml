@@ -55,9 +55,7 @@ ShellRoot {
             title: "SCRATCHPAD & SCREEN CAPTURE",
             items: [
                 { keys: "SUPER + S", text: "Toggle the scratchpad; ALT + S sends a window there." },
-                { keys: "SUPER + SHIFT + S", text: "Region screenshot to clipboard." },
-                { keys: "SUPER + SHIFT + CTRL + S", text: "Screenshot the active display." },
-                { keys: "SUPER + CTRL + S", text: "Region screenshot to a file." },
+                { keys: "SUPER + SHIFT + S", text: "Take a screenshot and open the editor." },
                 { keys: "SUPER + HOME", text: "Start or stop a screen recording." },
                 { keys: "HOME", text: "Save a clip." },
                 { keys: "CTRL + HOME", text: "Turn replay clips on or off." }

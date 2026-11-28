@@ -299,9 +299,7 @@ Alacritty, the terminal-first launcher actions, and the compact OSD make this a 
 | `Super + Arrow keys` | Focus neighboring window |
 | `Super + mouse_down` / `mouse_up` | Cycle workspaces |
 | `Super + left click` / `right click` | Drag or resize floating window |
-| `Super + Shift + S` | Region screenshot to clipboard |
-| `Super + Shift + Ctrl + S` | Full monitor screenshot |
-| `Super + Ctrl + S` | Region screenshot to file |
+| `Super + Shift + S` | Take a screenshot |
 | `Super + Home` | Toggle screen recording |
 | `Home` | Save a clip |
 | `Ctrl + Home` | Toggle replay clips |
@@ -313,7 +311,7 @@ Alacritty, the terminal-first launcher actions, and the compact OSD make this a 
 | `XF86MonBrightness*` | Display brightness |
 | `XF86KbdBrightness*` | Keyboard brightness |
 
-Screenshots are captured natively in Quickshell with `ScreencopyView`; recordings use `wf-recorder`. Video encoding prefers NVIDIA NVENC, then VAAPI, with `libx264` only as a fallback. Replay clips are assembled with `ffmpeg` by stream-copying the already hardware-encoded rolling buffer in `XDG_RUNTIME_DIR`, so saving a clip does not run a second encode.
+Screenshots are captured natively in Quickshell with `ScreencopyView` and open in an inline editor with brush, marker, eraser, save, copy, and discard actions; recordings use `wf-recorder`. Video encoding prefers NVIDIA NVENC, then VAAPI, with `libx264` only as a fallback. Replay clips are assembled with `ffmpeg` by stream-copying the already hardware-encoded rolling buffer in `XDG_RUNTIME_DIR`, so saving a clip does not run a second encode.
 
 ---
 

@@ -3,30 +3,25 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 
-// Native screenshot state. Keybindings call this over IPC; the overlay has no
-// external screenshot utility to wait on.
+// Native screenshot request state. The only shortcut opens the region picker;
+// the editor service owns the captured image after that.
 QtObject {
     id: root
 
     property var request: null
     property int serial: 0
 
-    function start(mode: string): void {
+    function take(): void {
         const monitor = Hyprland.focusedMonitor;
         const screens = Quickshell.screens;
         const screenName = monitor ? monitor.name
             : (screens.length ? screens[0].name : "");
         root.serial += 1;
         root.request = {
-            mode: mode,
             screenName: screenName,
             serial: root.serial
         };
     }
-
-    function clipboard(): void { root.start("clipboard"); }
-    function output(): void { root.start("output"); }
-    function region(): void { root.start("region"); }
 
     function clear(): void {
         root.request = null;

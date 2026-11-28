@@ -329,7 +329,7 @@ ColumnLayout {
     SectionCard {
         Layout.fillWidth: true
         title: "SCREENSHOTS"
-        subtitle: "PRINT copies a region, CTRL + PRINT saves a display, SHIFT + PRINT saves a region."
+        subtitle: "SUPER + SHIFT + S takes a screenshot and opens the editor."
 
         RowLayout {
             Layout.fillWidth: true

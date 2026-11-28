@@ -2130,23 +2130,19 @@ ShellRoot {
     }
 
     // Group shortcuts into readable boxes on the Keybindings page. The order
-    // matters: screenshots and hardware keys are checked before the broader
-    // capture/window rules so their specific commands win.
+    // matters: hardware keys are checked before the broader capture/window
+    // rules so their specific commands win.
     function keybindCategory(bind) {
         const item = bind || {};
         const label = String(item.label || "").toLowerCase();
         const command = String(item.command || "").toLowerCase();
         const key = root.friendlyKey(item.bind || "").toLowerCase();
 
-        if (/call screenshot/.test(command)
-            || /screenshot|screen ?shot/.test(label))
-            return "SCREENSHOTS";
-
         if (/xf86/.test(key) || /wpctl|brightnessctl|playerctl/.test(command))
             return "MEDIA & HARDWARE";
 
-        if (/recorder\/toggle|replay\.sh|hyprpicker|input\/layout\.sh|power\/inhibit\.sh|toggletheme|qs ipc -c topbar|performance\/toggle/.test(command)
-            || /record|clip|color|keyboard layout|idle|theme|popup|calendar|power\/session|performance/.test(label))
+        if (/recorder\/toggle|replay\.sh|hyprpicker|input\/layout\.sh|power\/inhibit\.sh|toggletheme|qs ipc -c topbar|call screenshot|takescreenshot|performance\/toggle/.test(command)
+            || /record|clip|color|keyboard layout|idle|theme|popup|calendar|power\/session|performance|screenshot|screen ?shot/.test(label))
             return "CAPTURE & UTILITIES";
 
         if (/hl\.dsp\.focus|hl\.dsp\.window\.move|hl\.dsp\.workspace|hl\.dsp\.window\.drag|hl\.dsp\.window\.resize/.test(command)

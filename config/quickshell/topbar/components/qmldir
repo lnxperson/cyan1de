@@ -1,4 +1,5 @@
 singleton Theme 1.0 Theme.qml
+singleton ScreenshotEditor 1.0 ScreenshotEditor.qml
 singleton ScreenshotService 1.0 ScreenshotService.qml
 singleton Brightness 1.0 Brightness.qml
 singleton NightLight 1.0 NightLight.qml
@@ -24,6 +25,7 @@ PopupDimOverlay 1.0 PopupDimOverlay.qml
 PopupSurface 1.0 PopupSurface.qml
 PowerPopup 1.0 PowerPopup.qml
 RecordingIndicator 1.0 RecordingIndicator.qml
+ScreenshotEditorOverlay 1.0 ScreenshotEditorOverlay.qml
 ScreenshotOverlay 1.0 ScreenshotOverlay.qml
 StatusIndicators 1.0 StatusIndicators.qml
 SliderRow 1.0 SliderRow.qml

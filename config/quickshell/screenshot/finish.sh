@@ -1,21 +1,15 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Finishes a native ScreencopyView capture: crops regions, writes the saved
-# file, copies it when requested, and reports the result. No external
-# screenshot utility is involved.
+# Completes an edited screenshot. The QML editor has already cropped and drawn
+# on a PNG in XDG_RUNTIME_DIR; this helper only copies or saves that file.
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../capture/common.sh
 source "$script_dir/../capture/common.sh"
 
-temp="${1:-}"
-mode="${2:-}"
-crop_x="${3:-0}"
-crop_y="${4:-0}"
-crop_w="${5:-0}"
-crop_h="${6:-0}"
-display_name="${7:-}"
+image="${1:-}"
+mode="${2:-copy}"
 
 shot_dir="$HOME/Pictures"
 shot_format="png"
@@ -24,44 +18,18 @@ capture_read_settings || true
 
 fail() {
     capture_notify "Screenshot failed" "$1" "critical"
-    [[ -n "$temp" ]] && rm -f "$temp"
     exit 1
 }
 
-[[ -f "$temp" ]] || fail "The captured frame was not written."
-[[ "$mode" == "clipboard" || "$mode" == "output" || "$mode" == "region" ]] \
-    || fail "Unknown screenshot mode."
-command -v ffmpeg >/dev/null 2>&1 || fail "ffmpeg is required to finish screenshots."
+[[ -f "$image" ]] || fail "The edited screenshot was not written."
+[[ "$mode" == "copy" || "$mode" == "save" ]] || fail "Unknown screenshot action."
+trap 'rm -f -- "$image"' EXIT
 
-work_dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/cyan1de-shot.XXXXXX")" \
-    || fail "Could not create a temporary folder."
-trap 'rm -rf "$work_dir"' EXIT
-full_png="$work_dir/full.png"
-cp -- "$temp" "$full_png" || fail "Could not read the captured frame."
-rm -f "$temp"
-temp=""
-
-final_png="$full_png"
-if [[ "$mode" == "clipboard" || "$mode" == "region" ]]; then
-    [[ "$crop_x" =~ ^[0-9]+$ && "$crop_y" =~ ^[0-9]+$ \
-        && "$crop_w" =~ ^[0-9]+$ && "$crop_h" =~ ^[0-9]+$ ]] \
-        || fail "Invalid region coordinates."
-    (( crop_w > 0 && crop_h > 0 )) || fail "Invalid region size."
-
-    final_png="$work_dir/region.png"
-    ffmpeg -hide_banner -loglevel error -y -i "$full_png" \
-        -vf "crop=${crop_w}:${crop_h}:${crop_x}:${crop_y}" \
-        -frames:v 1 "$final_png" >/dev/null 2>&1 \
-        || fail "Could not crop the captured frame."
-fi
-
-if [[ "$mode" == "clipboard" ]]; then
-    if ! command -v wl-copy >/dev/null 2>&1; then
-        fail "wl-copy is required to copy screenshots."
-    fi
-    wl-copy -t image/png < "$final_png" >/dev/null 2>&1 \
+if [[ "$mode" == "copy" ]]; then
+    command -v wl-copy >/dev/null 2>&1 || fail "wl-copy is required to copy screenshots."
+    wl-copy -t image/png < "$image" >/dev/null 2>&1 \
         || fail "Could not copy the screenshot to the clipboard."
-    capture_notify "Screenshot copied" "Region selection is on the clipboard."
+    capture_notify "Screenshot copied" "The edited screenshot is on the clipboard."
     exit 0
 fi
 
@@ -80,18 +48,17 @@ while [[ -e "$final" ]]; do
 done
 
 if [[ "$extension" == "jpg" ]]; then
-    ffmpeg -hide_banner -loglevel error -y -i "$final_png" \
+    command -v ffmpeg >/dev/null 2>&1 || fail "ffmpeg is required for JPG screenshots."
+    ffmpeg -hide_banner -loglevel error -y -i "$image" \
         -q:v 3 "$final" >/dev/null 2>&1 || fail "Could not write the JPG screenshot."
 else
-    cp -- "$final_png" "$final" || fail "Could not write the screenshot."
+    cp -- "$image" "$final" || fail "Could not write the screenshot."
 fi
 
-if [[ "$shot_copy" == "1" ]]; then
-    if command -v wl-copy >/dev/null 2>&1; then
-        mime="image/png"
-        [[ "$extension" == "jpg" ]] && mime="image/jpeg"
-        wl-copy -t "$mime" < "$final" >/dev/null 2>&1 || true
-    fi
+if [[ "$shot_copy" == "1" ]] && command -v wl-copy >/dev/null 2>&1; then
+    mime="image/png"
+    [[ "$extension" == "jpg" ]] && mime="image/jpeg"
+    wl-copy -t "$mime" < "$final" >/dev/null 2>&1 || true
 fi
 
 capture_notify "Screenshot saved" "$final"

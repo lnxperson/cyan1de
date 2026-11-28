@@ -14,7 +14,6 @@ ColumnLayout {
     readonly property var categories: [
         "APPLICATIONS & WINDOWS",
         "CAPTURE & UTILITIES",
-        "SCREENSHOTS",
         "NAVIGATION & WORKSPACES",
         "MEDIA & HARDWARE",
         "CUSTOM"

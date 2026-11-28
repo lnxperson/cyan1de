@@ -194,16 +194,9 @@ ShellRoot {
     IpcHandler {
         target: "screenshot"
 
-        function clipboard(): void {
-            ScreenshotService.clipboard();
-        }
-
-        function output(): void {
-            ScreenshotService.output();
-        }
-
-        function region(): void {
-            ScreenshotService.region();
+        function take(): void {
+            ScreenshotEditor.close();
+            ScreenshotService.take();
         }
 
         function cancel(): void {
@@ -282,6 +275,17 @@ ShellRoot {
             property var modelData
             screen: modelData
             request: ScreenshotService.request
+        }
+    }
+
+    // The editor card is created last so it paints above the capture surface.
+    Variants {
+        model: Quickshell.screens
+
+        ScreenshotEditorOverlay {
+            property var modelData
+            screen: modelData
+            request: ScreenshotEditor.request
         }
     }
 }
