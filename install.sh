@@ -113,6 +113,7 @@ PACKAGES=(
     hyprpicker
     wf-recorder
     ffmpeg
+    pipewire-pulse
 )
 
 privileged() {
