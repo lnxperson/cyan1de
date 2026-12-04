@@ -16,6 +16,8 @@ Rectangle {
     // outline instead of painting a plain rectangle over the transparent
     // corners where the popup meets the bar.
     property bool attached: false
+    property string attachEdge: "top"
+    property int filletRadius: 0
     property int cornerRadius: 0
     property int wrapWidth: 0
     // Hidden popups still exist as QML objects. Only poll while this overlay's
@@ -34,6 +36,8 @@ Rectangle {
     AttachedPopupShape {
         anchors.fill: parent
         visible: root.attached
+        edge: root.attachEdge
+        filletRadius: root.filletRadius
         cornerRadius: root.cornerRadius
         fillColor: "black"
         wrapColor: "black"

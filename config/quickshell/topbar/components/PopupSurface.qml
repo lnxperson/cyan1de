@@ -41,15 +41,22 @@ Rectangle {
 
     readonly property string attachEdge: root.window && root.window.bar
         ? root.window.bar.edge : ""
-    // Unified layouts wrap their popups in the same panel-coloured rim the
-    // wrap frame uses. The rim stays flush with the bar and curves around the
-    // popup's rounded top corners, so it hugs the panel and wraps the top.
+    // Unified layouts attach their popups to the bar. The window is widened by
+    // the fillet radius on the shared edge so the concave corners can flare
+    // out to meet the bar without shrinking the content, and the popup is
+    // wrapped in the same panel-coloured rim the wrap frame uses.
     readonly property bool attached: Theme.unifiedSectionPills
         && root.window !== null && root.window.bar !== undefined
         && root.window.bar !== null
+    readonly property int filletRadius: root.attached
+        ? Math.max(0, Theme.panelRadius) : 0
+    readonly property bool attachHorizontal: root.attachEdge === "top"
+        || root.attachEdge === "bottom"
     readonly property int wrapWidth: 2
     readonly property int contentPadX: root.padding
+        + (root.attached && root.attachHorizontal ? root.filletRadius : 0)
     readonly property int contentPadY: root.padding
+        + (root.attached && !root.attachHorizontal ? root.filletRadius : 0)
 
     readonly property int enterX: root.attachEdge === "left"
         ? -Theme.motionEnterOffset
@@ -380,6 +387,8 @@ Rectangle {
         anchors.fill: parent
         z: -2
         visible: root.attached
+        edge: root.attachEdge
+        filletRadius: root.filletRadius
         // Follow the same corner radius as the panel and every other surface.
         cornerRadius: Theme.panelRadius
         fillColor: Theme.popupFill(Theme.surface)
@@ -431,6 +440,8 @@ Rectangle {
         reveal: root.reveal
         active: root.reveal > 0 && (!root.window || root.window.visible)
         attached: root.attached
+        attachEdge: root.attachEdge
+        filletRadius: root.filletRadius
         cornerRadius: Theme.panelRadius
         wrapWidth: root.wrapWidth
     }
