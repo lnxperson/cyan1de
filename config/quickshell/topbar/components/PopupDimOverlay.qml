@@ -12,6 +12,13 @@ Rectangle {
     property string monitorName: ""
     property int level: 100
     property real reveal: 1
+    // Attached popups have a concave shape, so the dimmer follows the same
+    // outline instead of painting a plain rectangle over the transparent
+    // corners where the popup meets the bar.
+    property bool attached: false
+    property string attachEdge: "top"
+    property int filletRadius: 0
+    property int cornerRadius: 0
     // Hidden popups still exist as QML objects. Only poll while this overlay's
     // own popup is actually on screen; otherwise every popup would spawn a
     // hyprctl process twice per second in the background.
@@ -19,11 +26,20 @@ Rectangle {
     readonly property real dimAlpha: Math.max(0, Math.min(0.95, (100 - level) / 100))
 
     anchors.fill: parent
-    color: "black"
+    color: root.attached ? "transparent" : "black"
     opacity: root.dimAlpha * root.reveal
     visible: root.dimAlpha > 0
     enabled: false
     z: 1000
+
+    AttachedPopupShape {
+        anchors.fill: parent
+        visible: root.attached
+        edge: root.attachEdge
+        filletRadius: root.filletRadius
+        cornerRadius: root.cornerRadius
+        fillColor: "black"
+    }
 
     FileView {
         id: brightnessFile

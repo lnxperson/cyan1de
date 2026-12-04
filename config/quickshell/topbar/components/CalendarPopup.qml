@@ -16,9 +16,20 @@ PopupWindow {
     readonly property int daysInMonth: new Date(viewYear, viewMonthIndex + 1, 0).getDate()
     readonly property int firstDayOffset: (new Date(viewYear, viewMonthIndex, 1).getDay() + 6) % 7
 
+    // Unified layouts connect the calendar to the bar. The extra window size
+    // on the shared edge holds the concave corners that curve into the bar.
+    readonly property bool attached: bar !== null && bar !== undefined
+        && Theme.unifiedSectionPills
+    readonly property int filletRadius: popup.attached
+        ? Math.max(0, Theme.windowRounding) : 0
+    readonly property bool horizontalAttach: bar ? !bar.vertical : true
+
     implicitWidth: Math.max(380, Theme.calendarWidth)
+        + (popup.attached && popup.horizontalAttach
+            ? popup.filletRadius * 2 : 0)
     // Fixed so the popup height stays stable while its contents load.
-    implicitHeight: 520
+    implicitHeight: 520 + (popup.attached && !popup.horizontalAttach
+        ? popup.filletRadius * 2 : 0)
     color: "transparent"
     visible: false
 

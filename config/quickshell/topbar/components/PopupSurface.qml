@@ -41,6 +41,21 @@ Rectangle {
 
     readonly property string attachEdge: root.window && root.window.bar
         ? root.window.bar.edge : ""
+    // Unified layouts attach their popups to the bar. The popup window is
+    // widened by the fillet radius on the shared edge so the two concave
+    // corners can flare out to meet the bar without shrinking the content.
+    readonly property bool attached: Theme.unifiedSectionPills
+        && root.window !== null && root.window.bar !== undefined
+        && root.window.bar !== null
+    readonly property int filletRadius: root.attached
+        ? Math.max(0, Theme.windowRounding) : 0
+    readonly property bool attachHorizontal: root.attachEdge === "top"
+        || root.attachEdge === "bottom"
+    readonly property int contentPadX: root.padding
+        + (root.attached && root.attachHorizontal ? root.filletRadius : 0)
+    readonly property int contentPadY: root.padding
+        + (root.attached && !root.attachHorizontal ? root.filletRadius : 0)
+
     readonly property int enterX: root.attachEdge === "left"
         ? -Theme.motionEnterOffset
         : (root.attachEdge === "right" ? Theme.motionEnterOffset : 0)
@@ -48,9 +63,9 @@ Rectangle {
         ? -Theme.motionEnterOffset
         : (root.attachEdge === "bottom" ? Theme.motionEnterOffset : 0)
 
-    radius: Theme.panelRadius
-    color: Theme.popupFill(Theme.surface)
-    border.width: 1
+    radius: root.attached ? 0 : Theme.panelRadius
+    color: root.attached ? "transparent" : Theme.popupFill(Theme.surface)
+    border.width: root.attached ? 0 : 1
     border.color: Theme.border
 
     opacity: root.reveal
@@ -366,11 +381,24 @@ Rectangle {
         root.clearKeyboardFocus();
     }
 
-    // Soft drop shadow, drawn inside the transparent popup surface.
+    AttachedPopupShape {
+        anchors.fill: parent
+        z: -2
+        visible: root.attached
+        edge: root.attachEdge
+        filletRadius: root.filletRadius
+        cornerRadius: Theme.panelRadius
+        fillColor: Theme.popupFill(Theme.surface)
+    }
+
+    // Soft drop shadow, drawn inside the transparent popup surface. Attached
+    // popups sit flush against the bar, so a drop shadow would draw a dark
+    // seam where the two surfaces meet.
     Rectangle {
         anchors.fill: parent
         anchors.margins: -1
         z: -1
+        visible: !root.attached
         radius: parent.radius + 1
         color: "#55000000"
     }
@@ -380,7 +408,10 @@ Rectangle {
         visible: root.contentRevealed
         anchors {
             fill: parent
-            margins: root.padding
+            leftMargin: root.contentPadX
+            rightMargin: root.contentPadX
+            topMargin: root.contentPadY
+            bottomMargin: root.contentPadY
         }
         clip: true
         flickableDirection: Flickable.VerticalFlick
@@ -401,5 +432,9 @@ Rectangle {
         radius: parent.radius
         reveal: root.reveal
         active: root.reveal > 0 && (!root.window || root.window.visible)
+        attached: root.attached
+        attachEdge: root.attachEdge
+        filletRadius: root.filletRadius
+        cornerRadius: Theme.panelRadius
     }
 }

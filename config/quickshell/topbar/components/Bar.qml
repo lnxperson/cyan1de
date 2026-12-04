@@ -175,6 +175,8 @@ PanelWindow {
         || bar.wrap
     readonly property bool unifiedRounded: Theme.barLayout === "unified"
     readonly property bool unified: bar.unifiedRounded || bar.cornersAttached
+    // Unified popups sit flush against the bar so their corners can join it.
+    readonly property int popupGap: bar.unified ? 0 : 2
     readonly property bool pills: Theme.barLayout === "pills"
     readonly property bool bottom: edge === "bottom"
 
@@ -666,7 +668,8 @@ PanelWindow {
         if (!item)
             return 0;
         if (bar.vertical)
-            return bar.edge === "left" ? bar.width + 2 : -popupWidth - 2;
+            return bar.edge === "left"
+                ? bar.width + bar.popupGap : -popupWidth - bar.popupGap;
         const p = item.mapToItem(bar.contentItem, 0, 0);
         const x = align === "center"
             ? p.x + item.width / 2 - popupWidth / 2
@@ -678,7 +681,8 @@ PanelWindow {
         if (!item)
             return 0;
         if (!bar.vertical)
-            return bar.bottom ? -popupHeight - 2 : bar.height + 2;
+            return bar.bottom
+                ? -popupHeight - bar.popupGap : bar.height + bar.popupGap;
         const p = item.mapToItem(bar.contentItem, 0, 0);
         const y = align === "center"
             ? p.y + item.height / 2 - popupHeight / 2
@@ -716,7 +720,8 @@ PanelWindow {
 
     function actionPopupX(popupWidth) {
         if (bar.vertical)
-            return bar.edge === "left" ? bar.width + 2 : -popupWidth - 2;
+            return bar.edge === "left"
+                ? bar.width + bar.popupGap : -popupWidth - bar.popupGap;
 
         let x = bar.actionSectionCenter() - popupWidth / 2;
         const screenObj = bar.screen;
@@ -732,7 +737,8 @@ PanelWindow {
 
     function actionPopupY(popupHeight) {
         if (!bar.vertical)
-            return bar.bottom ? -popupHeight - 2 : bar.height + 2;
+            return bar.bottom
+                ? -popupHeight - bar.popupGap : bar.height + bar.popupGap;
 
         let y = bar.actionSectionCenter() - popupHeight / 2;
         const screenObj = bar.screen;
