@@ -437,6 +437,6 @@ Item {
         attached: surface.attached
         attachEdge: surface.attachEdge
         filletRadius: surface.filletRadius
-        cornerRadius: Theme.panelRadius
+        cornerRadius: Theme.windowRounding
     }
 }

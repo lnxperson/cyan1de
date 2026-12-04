@@ -387,8 +387,14 @@ Rectangle {
         visible: root.attached
         edge: root.attachEdge
         filletRadius: root.filletRadius
-        cornerRadius: Theme.panelRadius
+        // The whole popup follows the same window rounding as the unified
+        // wrap frame, so the popup corners and the frame inner corners agree.
+        cornerRadius: Theme.windowRounding
         fillColor: Theme.popupFill(Theme.surface)
+        // Thin rim in the panel colour, wrapping the popup like the frame
+        // wraps the screen in unified wrap mode.
+        wrapColor: Theme.pillFill
+        wrapWidth: 2
     }
 
     // Soft drop shadow, drawn inside the transparent popup surface. Attached
@@ -435,6 +441,6 @@ Rectangle {
         attached: root.attached
         attachEdge: root.attachEdge
         filletRadius: root.filletRadius
-        cornerRadius: Theme.panelRadius
+        cornerRadius: Theme.windowRounding
     }
 }
