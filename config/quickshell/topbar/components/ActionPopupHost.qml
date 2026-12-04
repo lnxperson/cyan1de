@@ -9,19 +9,8 @@ PopupWindow {
 
     property var bar
 
-    // Unified layouts connect the action popups to the bar. The window grows
-    // by the fillet radius on the shared edge so the concave corners can flare
-    // out without taking space away from the popup content.
-    readonly property bool attached: bar !== null && bar !== undefined
-        && Theme.unifiedSectionPills
-    readonly property int filletRadius: host.attached
-        ? Math.max(0, Theme.windowRounding) : 0
-    readonly property bool horizontalAttach: bar ? !bar.vertical : true
-
-    implicitWidth: 400 + (host.attached && host.horizontalAttach
-        ? host.filletRadius * 2 : 0)
-    implicitHeight: 320 + (host.attached && !host.horizontalAttach
-        ? host.filletRadius * 2 : 0)
+    implicitWidth: 400
+    implicitHeight: 320
     color: "transparent"
     visible: false
 

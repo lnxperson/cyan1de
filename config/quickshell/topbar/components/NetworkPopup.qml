@@ -435,8 +435,6 @@ Item {
         active: popup.selectedNetwork !== null && surface.reveal > 0
         visible: popup.selectedNetwork !== null
         attached: surface.attached
-        attachEdge: surface.attachEdge
-        filletRadius: surface.filletRadius
         cornerRadius: Theme.windowRounding
     }
 }
