@@ -13,8 +13,8 @@ Canvas {
     property int filletRadius: 0
     property int cornerRadius: 0
     property color fillColor: "black"
-    // Panel-coloured rim stroked just inside the outline, so the popup reads
-    // as wrapped on every edge, including the top where it meets the bar.
+    // Panel-coloured rim stroked centred on the outline, so it straddles the
+    // border and is visible on both the inside and the outside of the popup.
     property color wrapColor: "transparent"
     property int wrapWidth: 0
 
@@ -47,47 +47,49 @@ Canvas {
     }
 
     // Builds the popup outline for the given edge. Shared by the fill and the
-    // wrap stroke so both follow exactly the same concave fillets.
-    function trace(ctx, w, h, edge, f, c) {
+    // wrap stroke so both follow exactly the same concave fillets. The edge
+    // furthest from the bar is pulled in by `inset`, leaving room for the
+    // outer half of the centred wrap stroke.
+    function trace(ctx, w, h, edge, f, c, inset) {
         ctx.beginPath();
 
         if (edge === "top") {
             ctx.moveTo(0, 0);
             ctx.lineTo(w, 0);
             arc(ctx, w, f, f, -Math.PI / 2, -Math.PI, true);
-            ctx.lineTo(w - f, h - c);
-            arc(ctx, w - f - c, h - c, c, 0, Math.PI / 2, false);
-            ctx.lineTo(f + c, h);
-            arc(ctx, f + c, h - c, c, Math.PI / 2, Math.PI, false);
+            ctx.lineTo(w - f, h - inset - c);
+            arc(ctx, w - f - c, h - inset - c, c, 0, Math.PI / 2, false);
+            ctx.lineTo(f + c, h - inset);
+            arc(ctx, f + c, h - inset - c, c, Math.PI / 2, Math.PI, false);
             ctx.lineTo(f, f);
             arc(ctx, 0, f, f, 0, -Math.PI / 2, true);
         } else if (edge === "bottom") {
             ctx.moveTo(0, h);
             ctx.lineTo(w, h);
             arc(ctx, w, h - f, f, Math.PI / 2, Math.PI, false);
-            ctx.lineTo(w - f, c);
-            arc(ctx, w - f - c, c, c, 0, -Math.PI / 2, true);
-            ctx.lineTo(f + c, 0);
-            arc(ctx, f + c, c, c, -Math.PI / 2, -Math.PI, true);
+            ctx.lineTo(w - f, inset + c);
+            arc(ctx, w - f - c, inset + c, c, 0, -Math.PI / 2, true);
+            ctx.lineTo(f + c, inset);
+            arc(ctx, f + c, inset + c, c, -Math.PI / 2, -Math.PI, true);
             ctx.lineTo(f, h - f);
             arc(ctx, 0, h - f, f, 0, Math.PI / 2, false);
         } else if (edge === "left") {
             ctx.moveTo(0, 0);
             arc(ctx, f, 0, f, Math.PI, Math.PI / 2, true);
-            ctx.lineTo(w - c, f);
-            arc(ctx, w - c, f + c, c, -Math.PI / 2, 0, false);
-            ctx.lineTo(w, h - f - c);
-            arc(ctx, w - c, h - f - c, c, 0, Math.PI / 2, false);
+            ctx.lineTo(w - inset - c, f);
+            arc(ctx, w - inset - c, f + c, c, -Math.PI / 2, 0, false);
+            ctx.lineTo(w - inset, h - f - c);
+            arc(ctx, w - inset - c, h - f - c, c, 0, Math.PI / 2, false);
             ctx.lineTo(f, h - f);
             arc(ctx, f, h, f, -Math.PI / 2, -Math.PI, true);
             ctx.lineTo(0, 0);
         } else {
             ctx.moveTo(w, 0);
             arc(ctx, w - f, 0, f, 0, Math.PI / 2, false);
-            ctx.lineTo(c, f);
-            arc(ctx, c, f + c, c, -Math.PI / 2, -Math.PI, true);
-            ctx.lineTo(0, h - f - c);
-            arc(ctx, c, h - f - c, c, Math.PI, Math.PI / 2, true);
+            ctx.lineTo(inset + c, f);
+            arc(ctx, inset + c, f + c, c, -Math.PI / 2, -Math.PI, true);
+            ctx.lineTo(inset, h - f - c);
+            arc(ctx, inset + c, h - f - c, c, Math.PI, Math.PI / 2, true);
             ctx.lineTo(w - f, h - f);
             arc(ctx, w - f, h, f, -Math.PI / 2, 0, false);
             ctx.lineTo(w, 0);
@@ -109,29 +111,30 @@ Canvas {
         ctx.clearRect(0, 0, w, h);
 
         const horizontal = shape.edge === "top" || shape.edge === "bottom";
+        // A visible wrap is stroked centred on the outline, so the outline is
+        // pulled in by one stroke half-width on the edge away from the bar.
+        // The other sides already have the fillet margin to stroke into.
+        const inset = (shape.wrapWidth > 0 && shape.wrapColor.a > 0)
+            ? shape.wrapWidth : 0;
         const maxFillet = (horizontal ? w : h) / 2;
         const f = Math.max(0, Math.min(shape.filletRadius, maxFillet));
         const maxCorner = horizontal
-            ? Math.min((w - f * 2) / 2, h / 2)
-            : Math.min(w / 2, (h - f * 2) / 2);
+            ? Math.min((w - f * 2) / 2, (h - inset) / 2)
+            : Math.min((w - inset) / 2, (h - f * 2) / 2);
         const c = Math.max(0, Math.min(shape.cornerRadius, maxCorner));
 
-        trace(ctx, w, h, shape.edge, f, c);
+        trace(ctx, w, h, shape.edge, f, c, inset);
         ctx.fillStyle = shape.fillColor;
         ctx.fill();
 
-        // Thin rim in the panel colour. Clipping to the popup outline keeps
-        // only the inner half of the centred stroke, so the wrap sits inside
-        // the surface and follows the concave fillets and the top edge.
+        // Centred rim in the panel colour: half falls inside the popup and
+        // half outside, so the border is rounded on both sides. Stroking
+        // without clipping lets the outer half follow the concave fillets.
         if (shape.wrapWidth > 0 && shape.wrapColor.a > 0) {
-            ctx.save();
-            trace(ctx, w, h, shape.edge, f, c);
-            ctx.clip();
-            trace(ctx, w, h, shape.edge, f, c);
+            trace(ctx, w, h, shape.edge, f, c, inset);
             ctx.lineWidth = shape.wrapWidth * 2;
             ctx.strokeStyle = shape.wrapColor;
             ctx.stroke();
-            ctx.restore();
         }
     }
 }
