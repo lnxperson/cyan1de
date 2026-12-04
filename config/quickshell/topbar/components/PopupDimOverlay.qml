@@ -17,6 +17,7 @@ Rectangle {
     // corners where the popup meets the bar.
     property bool attached: false
     property int cornerRadius: 0
+    property int wrapWidth: 0
     // Hidden popups still exist as QML objects. Only poll while this overlay's
     // own popup is actually on screen; otherwise every popup would spawn a
     // hyprctl process twice per second in the background.
@@ -35,6 +36,8 @@ Rectangle {
         visible: root.attached
         cornerRadius: root.cornerRadius
         fillColor: "black"
+        wrapColor: "black"
+        wrapWidth: root.wrapWidth
     }
 
     FileView {

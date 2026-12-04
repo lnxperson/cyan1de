@@ -42,11 +42,12 @@ Rectangle {
     readonly property string attachEdge: root.window && root.window.bar
         ? root.window.bar.edge : ""
     // Unified layouts wrap their popups in the same panel-coloured rim the
-    // wrap frame uses. The popup is a normal rounded rectangle, so the wrap
-    // runs around the top edge too and all four corners stay rounded.
+    // wrap frame uses. The rim stays flush with the bar and curves around the
+    // popup's rounded top corners, so it hugs the panel and wraps the top.
     readonly property bool attached: Theme.unifiedSectionPills
         && root.window !== null && root.window.bar !== undefined
         && root.window.bar !== null
+    readonly property int wrapWidth: 2
     readonly property int contentPadX: root.padding
     readonly property int contentPadY: root.padding
 
@@ -379,14 +380,13 @@ Rectangle {
         anchors.fill: parent
         z: -2
         visible: root.attached
-        // The whole popup follows the same window rounding as the unified
-        // wrap frame, so the popup corners and the frame inner corners agree.
-        cornerRadius: Theme.windowRounding
+        // Follow the same corner radius as the panel and every other surface.
+        cornerRadius: Theme.panelRadius
         fillColor: Theme.popupFill(Theme.surface)
         // Thin rim in the panel colour, wrapping the popup like the frame
         // wraps the screen in unified wrap mode.
         wrapColor: Theme.pillFill
-        wrapWidth: 2
+        wrapWidth: root.wrapWidth
     }
 
     // Soft drop shadow, drawn inside the transparent popup surface. Attached
@@ -431,6 +431,7 @@ Rectangle {
         reveal: root.reveal
         active: root.reveal > 0 && (!root.window || root.window.visible)
         attached: root.attached
-        cornerRadius: Theme.windowRounding
+        cornerRadius: Theme.panelRadius
+        wrapWidth: root.wrapWidth
     }
 }
