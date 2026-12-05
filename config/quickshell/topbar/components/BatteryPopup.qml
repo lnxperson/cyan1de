@@ -161,6 +161,7 @@ Item {
             columnSpacing: 16
 
             Text {
+                Layout.fillWidth: true
                 text: "Time remaining"
                 font.family: Theme.mono
                 font.pixelSize: 11
@@ -180,6 +181,7 @@ Item {
             }
 
             Text {
+                Layout.fillWidth: true
                 text: "Health"
                 font.family: Theme.mono
                 font.pixelSize: 11
@@ -197,6 +199,7 @@ Item {
             }
 
             Text {
+                Layout.fillWidth: true
                 text: "Model"
                 font.family: Theme.mono
                 font.pixelSize: 11
