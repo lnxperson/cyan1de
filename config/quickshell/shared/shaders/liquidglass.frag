@@ -42,6 +42,7 @@ layout(std140, binding = 0) uniform buf {
     float rimTint;      // 0 = white rim (Dock / Menu Bar), 1 = rim + border take a brighter shade of the glass's own colour (widgets)
     float ringW;        // width in px of a thin border line along the very edge (0 = none)
     float flatInner;    // 1 = no inner edge shading (the darker inner rim); 0 = original. Appended last, unset = 0
+    float lift;         // minimum luminance of the finished glass colour (0 = off)
 };
 
 layout(binding = 1) uniform sampler2D src;
@@ -171,6 +172,15 @@ void main()
     vec3 tintC = mix(vec3(1.0), vec3(0.09, 0.09, 0.10), dark);
     col = mix(col, tintC, tintMix);
     col += mix(0.055, 0.020, dark);
+
+    // Live backdrops (a window under the glass) can be much darker than the
+    // wallpaper. Lift the finished colour to a readable floor instead of
+    // letting the dark tint crush it to near black; bright backdrops are
+    // already above the floor and stay untouched.
+    if (lift > 0.0) {
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col += max(0.0, lift - lum) * mix(vec3(1.0), vec3(1.0, 0.90, 1.12), dark);
+    }
 
     // ── depth: soft top sheen, darker lower inner edge ──
     float ty = clamp((q.y + hs.y) / glassSize.y, 0.0, 1.0);

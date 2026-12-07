@@ -86,6 +86,10 @@ QtObject {
         const n = Number(effectsData.glassTint);
         return isFinite(n) ? Math.max(0, Math.min(80, n)) / 100 : 0.28;
     }
+    // Live window backdrops are darker than the wallpaper. Panes over them
+    // lift their finished colour to this luminance floor so the glass stays
+    // readable instead of going black. Bright backdrops never hit the floor.
+    readonly property real glassLift: 0.19
 
     // Quickshell surfaces use their saved opaque colours. When liquid glass
     // is on the pane itself is drawn by GlassSurface, so the plain colour

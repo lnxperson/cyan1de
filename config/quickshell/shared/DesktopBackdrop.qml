@@ -46,8 +46,14 @@ Item {
 
     readonly property var monitor: root.screen
         ? Hyprland.monitorFor(root.screen) : null
+    readonly property var monitorIpc: root.monitor
+        ? root.monitor.lastIpcObject : null
     readonly property int activeWorkspaceId: root.monitor
-        && root.monitor.activeWorkspace ? root.monitor.activeWorkspace.id : -1
+        ? (root.monitor.activeWorkspace
+            ? root.monitor.activeWorkspace.id
+            : (root.monitorIpc && root.monitorIpc.activeWorkspace
+                ? root.monitorIpc.activeWorkspace.id : -1))
+        : -1
     readonly property int monitorId: root.monitor ? root.monitor.id : -1
 
     Rectangle {
@@ -57,7 +63,6 @@ Item {
 
     Image {
         anchors.fill: parent
-        visible: root.active
         asynchronous: false
         cache: false
         smooth: true
@@ -110,6 +115,12 @@ Item {
         interval: 250
         repeat: true
         running: root.active
-        onTriggered: Hyprland.refreshToplevels()
+        onTriggered: {
+            Hyprland.refreshToplevels();
+            // Resolve the monitor's workspace if the initial IPC state was
+            // not ready when this backdrop was created.
+            if (root.activeWorkspaceId < 0)
+                Hyprland.refreshMonitors();
+        }
     }
 }

@@ -356,6 +356,7 @@ ShellRoot {
                     tint: Theme.glassTint
                     lighten: 0
                     grain: 0
+                    lift: Theme.glassLift
                     strength: Theme.glassStrength
                     dark: !Theme.lightMode
                     fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)

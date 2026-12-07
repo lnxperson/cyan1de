@@ -34,6 +34,10 @@ Item {
     // Fine noise over the glass. Zero for the live window panes, where the
     // backdrop is already soft and grain reads as digital noise.
     property real grain: 0.02
+    // Minimum luminance of the finished glass colour. Live window backdrops
+    // can be much darker than the wallpaper, so the panes over them lift the
+    // result to a readable floor instead of turning into black glass.
+    property real lift: 0.0
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this
     // off for static backdrops (like the wallpaper) that cover a large area,
@@ -85,6 +89,34 @@ Item {
         crop.scheduleUpdate()
     }
 
+    // Backdrops containing live window captures do not notify the shader
+    // source when a new frame arrives, so a `live` source keeps showing the
+    // frame from when the surface opened. Re-grab the crop explicitly while
+    // the pane is visible instead; 20 fps is enough for a blur behind UI.
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.active && root.liveBackdrop
+        onTriggered: crop.scheduleUpdate()
+    }
+
+    // A live backdrop only changes in the scene graph, which does not by
+    // itself ask an idle shell window for another frame. An imperceptible
+    // animation keeps the window presenting frames while the glass is open,
+    // so the backdrop texture is actually re-grabbed instead of freezing on
+    // the frame from when the surface opened.
+    property real repaintTick: 0
+    NumberAnimation on repaintTick {
+        from: 0
+        to: 1
+        duration: 700
+        loops: Animation.Infinite
+        // Pump frames until the shader has compiled, then keep pumping only
+        // for live backdrops. A static pane stops as soon as it is ready.
+        running: root.active && (root.liveBackdrop
+            || fx.status !== ShaderEffect.Compiled)
+    }
+
     visible: root.active
     clip: false
 
@@ -97,7 +129,8 @@ Item {
         textureSize: Qt.size(Math.max(1, Math.round(root.cropWidth)),
             Math.max(1, Math.round(root.cropHeight)))
         hideSource: root.hideBackdrop
-        live: root.liveBackdrop && root.ready
+        // Explicitly re-grabbed by the timer above for live backdrops.
+        live: false
         mipmap: true
         visible: false
     }
@@ -139,12 +172,13 @@ Item {
         property real dark: root.dark ? 1 : 0
         property real debug: root.debug
         property real rim: 0.45
-        property real grain: root.grain
+        property real grain: root.grain + root.repaintTick * 0.000001
         property real magnify: 0.02 * root.strength
         property real shadowAmt: root.shadow
         property real rimTint: 1
         property real ringW: 0
         property real flatInner: 0
+        property real lift: root.lift
     }
 
     // Above the shader, below the caller's content (GlassSurface itself is

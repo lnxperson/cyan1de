@@ -1468,8 +1468,9 @@ PanelWindow {
         blur: Theme.glassBlur
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
+        liveBackdrop: false
         shadow: 0
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1519,8 +1520,9 @@ PanelWindow {
         blur: Theme.glassBlur
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
+        liveBackdrop: false
         shadow: 0
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1570,8 +1572,9 @@ PanelWindow {
         blur: Theme.glassBlur
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
+        liveBackdrop: false
         shadow: 0
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1621,8 +1624,9 @@ PanelWindow {
         blur: Theme.glassBlur
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
+        liveBackdrop: false
         shadow: 0
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1761,8 +1765,9 @@ PanelWindow {
         blur: Theme.glassBlur
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
+        liveBackdrop: false
         shadow: 0
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }

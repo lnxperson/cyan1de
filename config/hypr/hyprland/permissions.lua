@@ -11,7 +11,6 @@
 -- })
 
 -- Allow screenshot utilities and display portal access to capture the screen
-hl.permission("/usr/(bin|local/bin)/(qs|quickshell)", "screencopy", "allow")
 -- hl.permission("/usr/(bin|local/bin)/grim", "screencopy", "allow")
 -- hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencopy", "allow")
 -- hl.permission("/usr/(bin|local/bin)/hyprpm", "plugin", "allow")

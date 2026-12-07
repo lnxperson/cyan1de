@@ -75,6 +75,29 @@ Rectangle {
     property real popupScreenX: 0
     property real popupScreenY: 0
 
+    // Quickshell windows render on demand, so a popup that is just sitting
+    // open would keep displaying the frame it captured when it opened. Keep
+    // asking for frames while the glass is visible so the live backdrop
+    // (windows moving or closing behind the popup) stays in sync.
+    function repaintGlassNow() {
+        const w = root.window;
+        if (!w)
+            return;
+        if (w.contentItem)
+            w.contentItem.update();
+        if (w._backingWindow) {
+            w._backingWindow.update();
+            w._backingWindow.requestUpdate();
+        }
+    }
+
+    Timer {
+        interval: 100
+        repeat: true
+        running: Theme.glassEnabled && root.reveal > 0.001
+        onTriggered: root.repaintGlassNow()
+    }
+
     Timer {
         interval: 50
         repeat: true
@@ -467,40 +490,25 @@ Rectangle {
     }
 
     // Reloaded on every open: a popup window is unmapped between opens and its
-    // scene-graph textures are dropped, so the static image must be re-decoded.
+    // scene-graph textures are dropped, so the wallpaper must be re-decoded.
     property string backdropWallpaper: Theme.resolvedWallpaper.length > 0
         ? "file://" + Theme.resolvedWallpaper : ""
 
-    // Wallpaper backdrop for the popup glass.
-    // Fallback backdrop while the frozen capture is unavailable (for example
-    // the first frame after a reopen can come back empty). The wallpaper is
-    // always correct and live, so a popup can never fall back to a black pane.
-    Item {
+    // Live desktop behind the popup: the wallpaper plus every window on this
+    // workspace. Toplevel captures never include layer surfaces, so neither
+    // the popup nor the bar is ever sampled back into its own glass. The
+    // backdrop stays mounted while the popup is open and the glass samples it
+    // through a loader that is rebuilt for every open.
+    DesktopBackdrop {
         id: wallpaperBackdrop
-        visible: true
+        screen: root.popupScreen
+        originX: root.popupScreenX
+        originY: root.popupScreenY
+        wallpaperSource: root.backdropWallpaper
+        wallpaperMode: Theme.wallpaperMode
+        backgroundColor: Theme.bg
+        active: Theme.glassEnabled && root.reveal > 0.001
         opacity: 0.001
-        x: -root.popupScreenX
-        y: -root.popupScreenY
-        width: root.popupScreen ? root.popupScreen.width : 1
-        height: root.popupScreen ? root.popupScreen.height : 1
-
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.bg
-        }
-
-        Image {
-            id: backdropImage
-            anchors.fill: parent
-            asynchronous: false
-            cache: false
-            smooth: true
-            source: root.backdropWallpaper
-            fillMode: Theme.wallpaperMode === "fit"
-                ? Image.PreserveAspectFit
-                : (Theme.wallpaperMode === "stretch"
-                    ? Image.Stretch : Image.PreserveAspectCrop)
-        }
     }
 
     Loader {
@@ -525,6 +533,7 @@ Rectangle {
                 tint: Theme.glassTint
                 lighten: 0
                 grain: 0
+                lift: Theme.glassLift
                 strength: Theme.glassStrength
                 shadow: root.attached ? 0 : 1
                 dark: !Theme.lightMode
