@@ -53,6 +53,7 @@ ShellRoot {
     property bool windowShown: false
     property real reveal: 0
     property bool closing: false
+    property bool glassCaptured: false
 
     Behavior on reveal {
         NumberAnimation {
@@ -67,6 +68,7 @@ ShellRoot {
         onTriggered: {
             windowShown = false;
             closing = false;
+            glassCapture.release();
         }
     }
 
@@ -80,25 +82,47 @@ ShellRoot {
             // drawn, so the glass never contains the notification itself.
             if (Theme.glassEnabled && !wasShown) {
                 reveal = 0;
-                glassCapture.live = true;
-                glassPrimeTimer.restart();
+                root.beginGlass();
             } else {
                 reveal = 1;
             }
         } else if (windowShown && !closing) {
             closing = true;
-            glassPrimeTimer.stop();
-            glassCapture.live = false;
+            glassSettleTimer.stop();
+            glassCapture.end();
+            root.glassCaptured = false;
             reveal = 0;
             windowExitTimer.restart();
         }
     }
 
-    function primeGlass(): void {
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
-        if (!closing && popupModel.count > 0)
+    function beginGlass(): void {
+        if (!Theme.glassEnabled) {
             reveal = 1;
+            return;
+        }
+        reveal = 0;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        root.glassCaptured = false;
+        // Always give the compositor a moment to present the cleared
+        // buffer: a surface that was mapped a moment ago can otherwise
+        // be captured from its previous frame.
+        glassSettleTimer.restart();
+    }
+
+    function startGlassCapture(): void {
+        glassSettleTimer.stop();
+        glassCapture.begin();
+    }
+
+    function primeGlass(): void {
+        glassSettleTimer.stop();
+        glassCapture.end();
+        if (closing || popupModel.count === 0)
+            return;
+        root.glassCaptured = true;
+        reveal = 1;
     }
 
     function loadHistory(): void {
@@ -374,7 +398,7 @@ ShellRoot {
                 anchors.fill: parent
                 radius: card.radius
                 active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture
+                backdrop: glassCapture.view
                 sourceRect: {
                     const p = card.mapToItem(window.contentItem, 0, 0);
                     return Qt.rect(window.glassOriginX + p.x,
@@ -636,23 +660,20 @@ ShellRoot {
 
         // Screen capture shared by every card in this corner surface. The
         // item is screen-sized and offset by the window origin; each card
-        // reads its own rectangle out of it.
-        ScreencopyView {
+        // reads its own rectangle out of it. It is recreated for every batch
+        // so the glass tracks the current wallpaper and workspace.
+        ScreenCapture {
             id: glassCapture
-            x: -window.glassOriginX
-            y: -window.glassOriginY
-            width: window.screen ? window.screen.width : 1
-            height: window.screen ? window.screen.height : 1
-            opacity: 0.001
-            captureSource: Theme.glassEnabled ? window.screen : null
-            live: false
-            paintCursor: false
+            screen: window.screen
+            originX: window.glassOriginX
+            originY: window.glassOriginY
+            onCaptured: root.primeGlass()
         }
 
         Timer {
-            id: glassPrimeTimer
-            interval: 120
-            onTriggered: root.primeGlass()
+            id: glassSettleTimer
+            interval: 100
+            onTriggered: root.startGlassCapture()
         }
 
         // Turning the setting on while this surface is already open must hide
@@ -662,23 +683,13 @@ ShellRoot {
             target: Theme
             function onGlassEnabledChanged() {
                 if (Theme.glassEnabled && root.windowShown && popupModel.count > 0 && !root.closing) {
-                    root.reveal = 0;
-                    glassCapture.live = true;
-                    glassPrimeTimer.restart();
+                    root.beginGlass();
                 } else if (!Theme.glassEnabled && !root.closing) {
-                    glassPrimeTimer.stop();
-                    glassCapture.live = false;
+                    glassSettleTimer.stop();
+                    glassCapture.release();
+                    root.glassCaptured = false;
                     root.reveal = 1;
                 }
-            }
-        }
-
-        Connections {
-            target: glassCapture
-            function onHasContentChanged() {
-                if (glassCapture.hasContent && !root.closing
-                    && root.reveal === 0)
-                    root.primeGlass();
             }
         }
 

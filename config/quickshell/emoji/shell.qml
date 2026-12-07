@@ -26,6 +26,7 @@ ShellRoot {
     property bool shown: false
     property real reveal: 0
     property bool closing: false
+    property bool glassCaptured: false
 
     readonly property string home: Quickshell.env("HOME") || ""
     readonly property string recentPath: home + "/.config/quickshell/emoji/recent.json"
@@ -1037,21 +1038,41 @@ ShellRoot {
         closeTimer.stop();
         root.shown = true;
         // Keep the card hidden until one clean backdrop frame is captured.
-        if (Theme.glassEnabled) {
-            root.reveal = 0;
-            glassCapture.live = true;
-            glassPrimeTimer.restart();
+        if (Theme.glassEnabled && !root.glassCaptured) {
+            root.beginGlass();
         } else {
             root.reveal = 1;
         }
         focusTimer.restart();
     }
 
-    function primeGlass() {
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
-        if (!root.closing && root.shown)
+    function beginGlass() {
+        if (!Theme.glassEnabled) {
             root.reveal = 1;
+            return;
+        }
+        root.reveal = 0;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        root.glassCaptured = false;
+        // Always give the compositor a moment to present the cleared
+        // buffer: a surface that was mapped a moment ago can otherwise
+        // be captured from its previous frame.
+        glassSettleTimer.restart();
+    }
+
+    function startGlassCapture() {
+        glassSettleTimer.stop();
+        glassCapture.begin();
+    }
+
+    function primeGlass() {
+        glassSettleTimer.stop();
+        glassCapture.end();
+        if (root.closing || !root.shown)
+            return;
+        root.glassCaptured = true;
+        root.reveal = 1;
     }
 
     function open() {
@@ -1073,8 +1094,9 @@ ShellRoot {
         if (!root.shown || root.closing)
             return;
         root.closing = true;
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        root.glassCaptured = false;
         root.reveal = 0;
         focusTimer.stop();
         closeTimer.restart();
@@ -1223,7 +1245,10 @@ ShellRoot {
     Timer {
         id: closeTimer
         interval: Theme.motionFast + 20
-        onTriggered: root.shown = false
+        onTriggered: {
+            root.shown = false
+            glassCapture.release()
+        }
     }
 
     Timer {
@@ -1283,19 +1308,16 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        ScreencopyView {
+        ScreenCapture {
             id: glassCapture
-            anchors.fill: parent
-            opacity: 0.001
-            captureSource: Theme.glassEnabled ? window.screen : null
-            live: false
-            paintCursor: false
+            screen: window.screen
+            onCaptured: root.primeGlass()
         }
 
         Timer {
-            id: glassPrimeTimer
-            interval: 120
-            onTriggered: root.primeGlass()
+            id: glassSettleTimer
+            interval: 100
+            onTriggered: root.startGlassCapture()
         }
 
         // Turning the setting on while this surface is already open must hide
@@ -1305,23 +1327,13 @@ ShellRoot {
             target: Theme
             function onGlassEnabledChanged() {
                 if (Theme.glassEnabled && root.shown && !root.closing) {
-                    root.reveal = 0;
-                    glassCapture.live = true;
-                    glassPrimeTimer.restart();
+                    root.beginGlass();
                 } else if (!Theme.glassEnabled && !root.closing) {
-                    glassPrimeTimer.stop();
-                    glassCapture.live = false;
+                    glassSettleTimer.stop();
+                    glassCapture.release();
+                    root.glassCaptured = false;
                     root.reveal = 1;
                 }
-            }
-        }
-
-        Connections {
-            target: glassCapture
-            function onHasContentChanged() {
-                if (glassCapture.hasContent && !root.closing
-                    && root.reveal === 0)
-                    root.primeGlass();
             }
         }
         WlrLayershell.keyboardFocus: root.shown
@@ -1357,7 +1369,7 @@ ShellRoot {
                 anchors.fill: parent
                 radius: card.radius
                 active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture
+                backdrop: glassCapture.view
                 sourceRect: Qt.rect(card.x, card.y, width, height)
                 margin: 48
                 pad: 10

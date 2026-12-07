@@ -50,6 +50,7 @@ PopupWindow {
         onTriggered: {
             root.visible = false;
             root.closing = false;
+            glassCapture.release();
         }
     }
 
@@ -57,7 +58,10 @@ PopupWindow {
         hideTimer.stop();
         root.closing = false;
         root.visible = true;
-        root.beginGlass();
+        if (Theme.glassEnabled && !root.glassCaptured)
+            root.beginGlass();
+        else
+            root.reveal = 1;
     }
 
     function isOpen() {
@@ -87,8 +91,9 @@ PopupWindow {
             return;
 
         root.closing = true;
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        root.glassCaptured = false;
         root.reveal = 0;
         hideTimer.start();
         if (root.childMenu)
@@ -186,24 +191,23 @@ PopupWindow {
         Keys.onEscapePressed: root.hide()
     }
 
-    ScreencopyView {
+    ScreenCapture {
         id: glassCapture
-        x: -root.popupScreenX
-        y: -root.popupScreenY
-        width: root.popupScreen ? root.popupScreen.width : 1
-        height: root.popupScreen ? root.popupScreen.height : 1
-        opacity: 0.001
-        captureSource: Theme.glassEnabled ? root.popupScreen : null
-        live: false
-        paintCursor: false
+        screen: root.popupScreen
+        originX: root.popupScreenX
+        originY: root.popupScreenY
+        onCaptured: root.primeGlass()
     }
 
+    property bool glassCaptured: false
+
     // See PopupSurface: the menu stays transparent until the first capture
-    // frame arrives, so its own pixels never end up inside the glass.
+    // frame arrives, so its own pixels never end up inside the glass. The
+    // capture itself is recreated for every open.
     Timer {
-        id: glassPrimeTimer
-        interval: 120
-        onTriggered: root.primeGlass()
+        id: glassSettleTimer
+        interval: 100
+        onTriggered: root.startGlassCapture()
     }
 
     // If liquid glass is enabled from Settings while this surface is already
@@ -213,15 +217,13 @@ PopupWindow {
         function onGlassEnabledChanged() {
             if (Theme.glassEnabled && root.visible && !root.closing)
                 root.beginGlass();
-        }
-    }
-
-    Connections {
-        target: glassCapture
-        function onHasContentChanged() {
-            if (glassCapture.hasContent && !root.closing
-                && root.reveal === 0)
-                root.primeGlass();
+            else if (!Theme.glassEnabled) {
+                glassSettleTimer.stop();
+                glassCapture.release();
+                root.glassCaptured = false;
+                if (!root.closing)
+                    root.reveal = 1;
+            }
         }
     }
 
@@ -231,15 +233,27 @@ PopupWindow {
             return;
         }
         root.reveal = 0;
-        glassCapture.live = true;
-        glassPrimeTimer.restart();
+        glassSettleTimer.stop();
+        glassCapture.end();
+        root.glassCaptured = false;
+        // Always give the compositor a moment to present the cleared
+        // buffer: a surface that was mapped a moment ago can otherwise
+        // be captured from its previous frame.
+        glassSettleTimer.restart();
+    }
+
+    function startGlassCapture() {
+        glassSettleTimer.stop();
+        glassCapture.begin();
     }
 
     function primeGlass() {
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
-        if (!root.closing)
-            root.reveal = 1;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        if (root.closing)
+            return;
+        root.glassCaptured = true;
+        root.reveal = 1;
     }
 
     Rectangle {
@@ -267,7 +281,7 @@ PopupWindow {
             anchors.fill: parent
             radius: surface.radius
             active: Theme.glassEnabled && glassCapture.hasContent
-            backdrop: glassCapture
+            backdrop: glassCapture.view
             sourceRect: Qt.rect(root.popupScreenX, root.popupScreenY,
                 width, height)
             margin: 48

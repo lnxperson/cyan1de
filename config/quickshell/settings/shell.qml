@@ -603,6 +603,7 @@ ShellRoot {
     property int glassStrength: 100
     property int glassBlur: 14
     property int glassTint: 28
+    property bool glassCaptured: false
 
     // Animations (hyprland/animations.lua is generated on Apply)
     property string animWindowOpen: "popin 87%"
@@ -3152,6 +3153,9 @@ ShellRoot {
             return;
         hideTimer.stop();
         loadAll();
+        // Refresh the palette before the panel maps, so the first frame uses
+        // the current settings.json instead of the values from the last poll.
+        Theme.reload();
         applyGtkTheme(themeMode);
         root.clearSearch();
         revealTimer.stop();
@@ -3178,20 +3182,40 @@ ShellRoot {
         closing = false;
         shown = true;
         // Keep the panel hidden until one clean backdrop frame is captured.
-        if (Theme.glassEnabled) {
-            reveal = 0;
-            glassCapture.live = true;
-            glassPrimeTimer.restart();
+        if (Theme.glassEnabled && !glassCaptured) {
+            beginGlass();
         } else {
             reveal = 1;
         }
     }
 
-    function primeGlass() {
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
-        if (!closing && shown)
+    function beginGlass() {
+        if (!Theme.glassEnabled) {
             reveal = 1;
+            return;
+        }
+        reveal = 0;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        glassCaptured = false;
+        // Always give the compositor a moment to present the cleared
+        // buffer: a surface that was mapped a moment ago can otherwise
+        // be captured from its previous frame.
+        glassSettleTimer.restart();
+    }
+
+    function startGlassCapture() {
+        glassSettleTimer.stop();
+        glassCapture.begin();
+    }
+
+    function primeGlass() {
+        glassSettleTimer.stop();
+        glassCapture.end();
+        if (closing || !shown)
+            return;
+        glassCaptured = true;
+        reveal = 1;
     }
 
     // Keep the daemon warm so the next open is instant. open() always calls
@@ -3207,8 +3231,9 @@ ShellRoot {
             return;
         }
         closing = true;
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        glassCaptured = false;
         reveal = 0;
         hideTimer.restart();
     }
@@ -3219,6 +3244,7 @@ ShellRoot {
         onTriggered: {
             shown = false;
             closing = false;
+            glassCapture.release();
         }
     }
 
@@ -3640,19 +3666,19 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        ScreencopyView {
+        // Snapshot of the screen behind the panel. It is rebuilt on every open,
+        // so switching wallpaper or workspace is reflected the next time the
+        // panel appears instead of showing the frame from a previous session.
+        ScreenCapture {
             id: glassCapture
-            anchors.fill: parent
-            opacity: 0.001
-            captureSource: Theme.glassEnabled ? window.screen : null
-            live: false
-            paintCursor: false
+            screen: window.screen
+            onCaptured: root.primeGlass()
         }
 
         Timer {
-            id: glassPrimeTimer
-            interval: 120
-            onTriggered: root.primeGlass()
+            id: glassSettleTimer
+            interval: 100
+            onTriggered: root.startGlassCapture()
         }
 
         // Turning the setting on while this surface is already open must hide
@@ -3662,23 +3688,13 @@ ShellRoot {
             target: Theme
             function onGlassEnabledChanged() {
                 if (Theme.glassEnabled && root.shown && !root.closing) {
-                    root.reveal = 0;
-                    glassCapture.live = true;
-                    glassPrimeTimer.restart();
+                    root.beginGlass();
                 } else if (!Theme.glassEnabled && !root.closing) {
-                    glassPrimeTimer.stop();
-                    glassCapture.live = false;
+                    glassSettleTimer.stop();
+                    glassCapture.release();
+                    root.glassCaptured = false;
                     root.reveal = 1;
                 }
-            }
-        }
-
-        Connections {
-            target: glassCapture
-            function onHasContentChanged() {
-                if (glassCapture.hasContent && !root.closing
-                    && root.reveal === 0)
-                    root.primeGlass();
             }
         }
         WlrLayershell.keyboardFocus: root.shown
@@ -3717,7 +3733,7 @@ ShellRoot {
                 anchors.fill: parent
                 radius: card.radius
                 active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture
+                backdrop: glassCapture.view
                 sourceRect: {
                     const p = card.mapToItem(window.contentItem, 0, 0);
                     const s = card.scale;

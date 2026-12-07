@@ -27,6 +27,7 @@ ShellRoot {
     property bool shown: false
     property real reveal: 0
     property bool closing: false
+    property bool glassCaptured: false
     property bool ready: false
     property real revealFrom: 0
     property real revealTo: 0
@@ -80,6 +81,8 @@ ShellRoot {
         if (osd.revealTo <= 0) {
             osd.shown = false;
             osd.closing = false;
+            osd.glassCaptured = false;
+            glassCapture.release();
         }
     }
 
@@ -136,8 +139,7 @@ ShellRoot {
         // While the OSD was hidden the first frame has to be captured before
         // the card is drawn, or the glass would contain the card itself.
         if (Theme.glassEnabled && !wasShown) {
-            glassCapture.live = true;
-            glassPrimeTimer.restart();
+            beginGlass();
             return;
         }
 
@@ -147,11 +149,32 @@ ShellRoot {
             reveal = 1;
     }
 
+    function beginGlass() {
+        if (!Theme.glassEnabled) {
+            reveal = 1;
+            return;
+        }
+        reveal = 0;
+        glassSettleTimer.stop();
+        glassCapture.end();
+        glassCaptured = false;
+        // Always give the compositor a moment to present the cleared
+        // buffer: a surface that was mapped a moment ago can otherwise
+        // be captured from its previous frame.
+        glassSettleTimer.restart();
+    }
+
+    function startGlassCapture() {
+        glassSettleTimer.stop();
+        glassCapture.begin();
+    }
+
     function primeGlass() {
-        glassPrimeTimer.stop();
-        glassCapture.live = false;
+        glassSettleTimer.stop();
+        glassCapture.end();
         if (closing || !shown)
             return;
+        glassCaptured = true;
         if (reveal < 1)
             animateReveal(1);
         else
@@ -250,13 +273,15 @@ ShellRoot {
         interval: 1400
         onTriggered: {
             osd.closing = true;
-            glassPrimeTimer.stop();
-            glassCapture.live = false;
+            glassSettleTimer.stop();
+            glassCapture.end();
+            osd.glassCaptured = false;
             if (osd.reveal > 0) {
                 osd.animateReveal(0);
             } else {
                 osd.shown = false;
                 osd.closing = false;
+                glassCapture.release();
             }
         }
     }
@@ -402,22 +427,18 @@ ShellRoot {
         // the card, so the capture item is screen-sized and offset by the
         // window's global position. The card is transparent until the first
         // frame arrives (see present()), keeping the glass free of itself.
-        ScreencopyView {
+        ScreenCapture {
             id: glassCapture
-            x: -window.glassOriginX
-            y: -window.glassOriginY
-            width: window.screen ? window.screen.width : 1
-            height: window.screen ? window.screen.height : 1
-            opacity: 0.001
-            captureSource: Theme.glassEnabled ? window.screen : null
-            live: false
-            paintCursor: false
+            screen: window.screen
+            originX: window.glassOriginX
+            originY: window.glassOriginY
+            onCaptured: osd.primeGlass()
         }
 
         Timer {
-            id: glassPrimeTimer
-            interval: 120
-            onTriggered: osd.primeGlass()
+            id: glassSettleTimer
+            interval: 100
+            onTriggered: osd.startGlassCapture()
         }
 
         // Turning the setting on while this surface is already open must hide
@@ -427,23 +448,13 @@ ShellRoot {
             target: Theme
             function onGlassEnabledChanged() {
                 if (Theme.glassEnabled && osd.shown && !osd.closing) {
-                    osd.reveal = 0;
-                    glassCapture.live = true;
-                    glassPrimeTimer.restart();
+                    osd.beginGlass();
                 } else if (!Theme.glassEnabled && !osd.closing) {
-                    glassPrimeTimer.stop();
-                    glassCapture.live = false;
+                    glassSettleTimer.stop();
+                    glassCapture.release();
+                    osd.glassCaptured = false;
                     osd.reveal = 1;
                 }
-            }
-        }
-
-        Connections {
-            target: glassCapture
-            function onHasContentChanged() {
-                if (glassCapture.hasContent && !osd.closing
-                    && osd.reveal === 0)
-                    osd.primeGlass();
             }
         }
 
@@ -482,7 +493,7 @@ ShellRoot {
                 anchors.fill: parent
                 radius: card.radius
                 active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture
+                backdrop: glassCapture.view
                 sourceRect: {
                     const p = card.mapToItem(window.contentItem, 0, 0);
                     return Qt.rect(window.glassOriginX + p.x,
