@@ -22,6 +22,9 @@ Item {
     property real strength: 1.0
     property real blur: 14
     property real shadow: 1.0
+    // The shader's dark-mode tint pulls the backdrop toward black. Panels and
+    // popups sit over real windows, and on a dark backdrop that tint read as a
+    // broken black pane, so every caller uses the milky (light) tint instead.
     property bool dark: true
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this

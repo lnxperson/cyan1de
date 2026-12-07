@@ -1420,6 +1420,10 @@ PanelWindow {
                 ? Image.PreserveAspectFit
                 : (Theme.wallpaperMode === "stretch"
                     ? Image.Stretch : Image.PreserveAspectCrop)
+            // The panes sample a hidden texture, so a wallpaper swap only
+            // shows up after the source is re-rendered explicitly.
+            onStatusChanged: if (status === Image.Ready)
+                bar.refreshGlassWallpaper()
         }
     }
 
@@ -1428,8 +1432,27 @@ PanelWindow {
         return Qt.rect(bar.screenOriginX + x, bar.screenOriginY + y, w, h);
     }
 
+    // Re-render every pane's backdrop after the wallpaper image or its fit
+    // mode changes. The shader samples a hidden item, which does not repaint
+    // on its own, so without this the bar kept the previous wallpaper.
+    function refreshGlassWallpaper() {
+        // The image can load while the panes are still being constructed.
+        if (leftGlass) leftGlass.refresh();
+        if (centerGlass) centerGlass.refresh();
+        if (rightGlass) rightGlass.refresh();
+        if (unifiedGlass) unifiedGlass.refresh();
+        if (islandGlass) islandGlass.refresh();
+    }
+
+    Connections {
+        target: Theme
+        function onWallpaperModeChanged() { bar.refreshGlassWallpaper() }
+        function onResolvedWallpaperChanged() { bar.refreshGlassWallpaper() }
+    }
+
     // Backgrounds are declared before the sections so content draws on top.
     GlassSurface {
+        id: leftGlass
         visible: Theme.glassEnabled && leftPillBg.visible
         active: Theme.glassEnabled
         opacity: leftPillBg.opacity
@@ -1446,7 +1469,7 @@ PanelWindow {
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
         shadow: 0
-        dark: !Theme.lightMode
+        dark: false
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1480,6 +1503,7 @@ PanelWindow {
     }
 
     GlassSurface {
+        id: centerGlass
         visible: Theme.glassEnabled && centerPillBg.visible
         active: Theme.glassEnabled
         opacity: centerPillBg.opacity
@@ -1496,7 +1520,7 @@ PanelWindow {
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
         shadow: 0
-        dark: !Theme.lightMode
+        dark: false
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1530,6 +1554,7 @@ PanelWindow {
     }
 
     GlassSurface {
+        id: rightGlass
         visible: Theme.glassEnabled && rightPillBg.visible
         active: Theme.glassEnabled
         opacity: rightPillBg.opacity
@@ -1546,7 +1571,7 @@ PanelWindow {
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
         shadow: 0
-        dark: !Theme.lightMode
+        dark: false
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1580,6 +1605,7 @@ PanelWindow {
     }
 
     GlassSurface {
+        id: unifiedGlass
         visible: Theme.glassEnabled && unifiedBg.visible
         active: Theme.glassEnabled
         opacity: unifiedBg.opacity
@@ -1596,7 +1622,7 @@ PanelWindow {
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
         shadow: 0
-        dark: !Theme.lightMode
+        dark: false
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
@@ -1719,6 +1745,7 @@ PanelWindow {
     }
 
     GlassSurface {
+        id: islandGlass
         visible: Theme.glassEnabled && islandBg.visible
         active: Theme.glassEnabled
         opacity: islandBg.opacity
@@ -1735,7 +1762,7 @@ PanelWindow {
         tint: Theme.glassTint
         strength: Theme.glassStrength * 0.6
         shadow: 0
-        dark: !Theme.lightMode
+        dark: false
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }

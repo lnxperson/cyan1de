@@ -297,7 +297,7 @@ PanelWindow {
             // The wallpaper never moves; capture it once instead of re-blurring
             // a full-screen pane on every frame.
             liveBackdrop: false
-            dark: !Theme.lightMode
+            dark: false
             fallbackColor: Qt.rgba(Theme.pillFill.r, Theme.pillFill.g,
                 Theme.pillFill.b, 1)
         }

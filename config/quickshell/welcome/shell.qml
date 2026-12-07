@@ -338,7 +338,7 @@ ShellRoot {
                 blur: Theme.glassBlur
                 tint: Theme.glassTint
                 strength: Theme.glassStrength
-                dark: !Theme.lightMode
+                dark: false
                 fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
                 z: -1
             }
