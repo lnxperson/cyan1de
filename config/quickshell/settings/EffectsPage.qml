@@ -165,6 +165,7 @@ ColumnLayout {
             onToggled: value => {
                 root.app.glassEnabled = value
                 root.app.queueSave()
+                root.app.refreshGlassSurface()
             }
         }
 

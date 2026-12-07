@@ -3188,6 +3188,13 @@ ShellRoot {
     // Keep the daemon warm so the next open is instant. open() always calls
     // loadAll(), which reloads every managed file from disk first, so a hidden
     // process can never show stale settings.
+    // A Quickshell window can sit idle after a property change; request a
+    // frame explicitly so toggling glass does not wait for the next key.
+    function refreshGlassSurface() {
+        if (window && window.contentItem)
+            window.contentItem.update();
+    }
+
     function close() {
         if (closing)
             return;
