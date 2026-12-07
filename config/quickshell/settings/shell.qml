@@ -3712,7 +3712,6 @@ ShellRoot {
                 y: -(1 - root.reveal) * Theme.motionEnterOffset * card.fitScale
             }
 
-            Behavior on color { ColorAnimation { duration: Theme.motionFast } }
             Behavior on border.color { ColorAnimation { duration: Theme.motionFast } }
 
             MouseArea {
