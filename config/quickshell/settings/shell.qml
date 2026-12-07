@@ -3663,14 +3663,14 @@ ShellRoot {
             height: root.settingsBaseHeight
             anchors.centerIn: parent
             radius: Theme.panelRadius
-            color: Theme.panelFill(Theme.surface, "settings")
-            border.width: Theme.glassEnabled ? 0 : 1
+            color: root.glassEnabled ? "transparent" : Theme.surface
+            border.width: root.glassEnabled ? 0 : 1
             border.color: Theme.border
 
             Rectangle {
                 anchors.fill: parent
                 radius: card.radius
-                visible: Theme.glassEnabled && !glassCapture.hasContent
+                visible: root.glassEnabled && !glassCapture.hasContent
                 color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
                 z: -2
             }
@@ -3679,12 +3679,12 @@ ShellRoot {
                 anchors.fill: parent
                 // A fresh shader/FBO per open: a panel window drops its scene-graph
                 // textures when it is unmapped, and an old source can then look stuck.
-                active: Theme.glassEnabled && root.shown
+                active: root.glassEnabled && root.shown
                 sourceComponent: Component {
     GlassSurface {
                     anchors.fill: parent
                     radius: card.radius
-                    active: Theme.glassEnabled
+                    active: root.glassEnabled
                     backdrop: glassCapture
                     hideBackdrop: false
                     sourceRect: {
@@ -3695,8 +3695,8 @@ ShellRoot {
                     margin: 48
                     pad: 10
                     blur: Theme.glassBlur
-                    tint: Theme.glassTint * 0.75
-                    lighten: 0.10
+                    tint: Theme.glassTint
+                    lighten: 0
                     grain: 0
                     strength: Theme.glassStrength
                     dark: !Theme.lightMode

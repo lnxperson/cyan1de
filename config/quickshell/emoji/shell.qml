@@ -1391,8 +1391,8 @@ ShellRoot {
                     margin: 48
                     pad: 10
                     blur: Theme.glassBlur
-                    tint: Theme.glassTint * 0.75
-                    lighten: 0.10
+                    tint: Theme.glassTint
+                    lighten: 0
                     grain: 0
                     strength: Theme.glassStrength
                     dark: !Theme.lightMode
