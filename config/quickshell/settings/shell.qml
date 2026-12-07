@@ -600,8 +600,6 @@ ShellRoot {
     // Quickshell liquid glass (rendered by the bar and popups themselves, not
     // by the compositor).
     property bool glassEnabled: false
-    property string glassWallpaper: Theme.resolvedWallpaper.length > 0
-        ? "file://" + Theme.resolvedWallpaper : ""
     property int glassStrength: 100
     property int glassBlur: 14
     property int glassTint: 28
@@ -3660,35 +3658,20 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        // The settings glass blurs the wallpaper. The live window composite
-        // could sit on a stale/empty frame for the first moments after the
-        // panel maps, which made the background look dark until an input event.
-        Item {
+        // Live desktop behind the panel: the wallpaper plus the windows on
+        // this workspace. Kept separate from the glass so the glass can be
+        // recreated on each open.
+        DesktopBackdrop {
             id: glassCapture
-            x: 0
-            y: 0
-            width: window.screen ? window.screen.width : 1
-            height: window.screen ? window.screen.height : 1
-            visible: root.shown
+            screen: window.screen
+            wallpaperSource: Theme.resolvedWallpaper.length > 0
+                ? "file://" + Theme.resolvedWallpaper : ""
+            wallpaperMode: Theme.wallpaperMode
+            backgroundColor: Theme.bg
+            active: root.shown
             opacity: 0.001
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.bg
-            }
-
-            Image {
-                anchors.fill: parent
-                asynchronous: false
-                cache: false
-                smooth: true
-                source: root.glassWallpaper
-                fillMode: Theme.wallpaperMode === "fit"
-                    ? Image.PreserveAspectFit
-                    : (Theme.wallpaperMode === "stretch"
-                        ? Image.Stretch : Image.PreserveAspectCrop)
-            }
         }
+
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
             : WlrKeyboardFocus.None
