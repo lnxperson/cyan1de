@@ -31,6 +31,9 @@ Item {
     // dark backdrops toward black; a little veil keeps the pane legible
     // without the washed-out look of the light-mode (white) tint.
     property real lighten: 0.0
+    // Fine noise over the glass. Zero for the live window panes, where the
+    // backdrop is already soft and grain reads as digital noise.
+    property real grain: 0.02
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this
     // off for static backdrops (like the wallpaper) that cover a large area,
@@ -136,7 +139,7 @@ Item {
         property real dark: root.dark ? 1 : 0
         property real debug: root.debug
         property real rim: 0.45
-        property real grain: 0.02
+        property real grain: root.grain
         property real magnify: 0.02 * root.strength
         property real shadowAmt: root.shadow
         property real rimTint: 1
