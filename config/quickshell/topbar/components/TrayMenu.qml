@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import "shared"
 
 // QML-drawn SNI menu. The native QtWidgets QMenu used by item.display() cannot
 // create a grabbing xdg_popup from a Wayland layer shell, so we render the
@@ -18,6 +19,21 @@ PopupWindow {
     property var childMenu: null
     property real reveal: 0
     property bool closing: false
+
+    // Snapshot of the screen behind the menu for the liquid-glass surface.
+    readonly property var popupScreen: root.screen
+    readonly property real popupScreenX: {
+        const bar = root.ownerWindow;
+        const origin = bar && bar.screenOriginX !== undefined
+            ? bar.screenOriginX : 0;
+        return origin + (root.relativeX !== undefined ? root.relativeX : 0);
+    }
+    readonly property real popupScreenY: {
+        const bar = root.ownerWindow;
+        const origin = bar && bar.screenOriginY !== undefined
+            ? bar.screenOriginY : 0;
+        return origin + (root.relativeY !== undefined ? root.relativeY : 0);
+    }
 
     signal dismissed()
 
@@ -41,7 +57,7 @@ PopupWindow {
         hideTimer.stop();
         root.closing = false;
         root.visible = true;
-        root.reveal = 1;
+        root.beginGlass();
     }
 
     function isOpen() {
@@ -71,6 +87,8 @@ PopupWindow {
             return;
 
         root.closing = true;
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         root.reveal = 0;
         hideTimer.start();
         if (root.childMenu)
@@ -168,18 +186,97 @@ PopupWindow {
         Keys.onEscapePressed: root.hide()
     }
 
+    ScreencopyView {
+        id: glassCapture
+        x: -root.popupScreenX
+        y: -root.popupScreenY
+        width: root.popupScreen ? root.popupScreen.width : 1
+        height: root.popupScreen ? root.popupScreen.height : 1
+        opacity: 0.001
+        captureSource: Theme.glassEnabled ? root.popupScreen : null
+        live: false
+        paintCursor: false
+    }
+
+    // See PopupSurface: the menu stays transparent until the first capture
+    // frame arrives, so its own pixels never end up inside the glass.
+    Timer {
+        id: glassPrimeTimer
+        interval: 120
+        onTriggered: root.primeGlass()
+    }
+
+    // If liquid glass is enabled from Settings while this surface is already
+    // open, recapture before showing the shader so it cannot contain itself.
+    Connections {
+        target: Theme
+        function onGlassEnabledChanged() {
+            if (Theme.glassEnabled && root.visible && !root.closing)
+                root.beginGlass();
+        }
+    }
+
+    Connections {
+        target: glassCapture
+        function onHasContentChanged() {
+            if (glassCapture.hasContent && !root.closing
+                && root.reveal === 0)
+                root.primeGlass();
+        }
+    }
+
+    function beginGlass() {
+        if (!Theme.glassEnabled) {
+            root.reveal = 1;
+            return;
+        }
+        root.reveal = 0;
+        glassCapture.live = true;
+        glassPrimeTimer.restart();
+    }
+
+    function primeGlass() {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!root.closing)
+            root.reveal = 1;
+    }
+
     Rectangle {
         id: surface
         anchors.fill: parent
         radius: Theme.panelRadius
         color: Theme.popupFill(Theme.surface)
-        border.width: 1
+        border.width: Theme.glassEnabled ? 0 : 1
         border.color: Theme.border
 
         opacity: root.reveal
         scale: Theme.motionEnterScale + (1 - Theme.motionEnterScale) * root.reveal
         transform: Translate {
             y: -(1 - root.reveal) * 6
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            visible: Theme.glassEnabled && !glassCapture.hasContent
+            color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        }
+
+        GlassSurface {
+            anchors.fill: parent
+            radius: surface.radius
+            active: Theme.glassEnabled && glassCapture.hasContent
+            backdrop: glassCapture
+            sourceRect: Qt.rect(root.popupScreenX, root.popupScreenY,
+                width, height)
+            margin: 48
+            pad: 10
+            blur: Theme.glassBlur
+            tint: Theme.glassTint
+            strength: Theme.glassStrength
+            dark: !Theme.lightMode
+            fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         }
 
         Behavior on color { ColorAnimation { duration: Theme.motionFast } }

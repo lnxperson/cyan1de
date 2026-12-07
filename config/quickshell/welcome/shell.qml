@@ -4,12 +4,23 @@ import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "shared"
 
 // cyan1de welcome guide. Shown shortly after login until the user disables it
 // in the bottom-left corner. Dismissing it quits this process; the launcher
 // can start a fresh daemon on demand.
 ShellRoot {
     id: root
+
+    // Theme singletons cannot run their own Timer on Quickshell 0.3.2, so
+    // reload settings.json from the shell root. This also applies the liquid
+    // glass toggle to panels that are already running.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: Theme.reload()
+    }
 
     readonly property string home: Quickshell.env("HOME") || ""
     readonly property string statePath: home + "/.config/quickshell/welcome.json"
@@ -100,8 +111,26 @@ ShellRoot {
         root.manualOpen = true;
         root.quitting = false;
         root.closing = false;
+        root.showWindow();
+    }
+
+    function showWindow() {
         root.shown = true;
-        root.reveal = 1;
+        // Keep the panel hidden until one clean backdrop frame is captured.
+        if (Theme.glassEnabled) {
+            root.reveal = 0;
+            glassCapture.live = true;
+            glassPrimeTimer.restart();
+        } else {
+            root.reveal = 1;
+        }
+    }
+
+    function primeGlass() {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!root.closing && root.shown)
+            root.reveal = 1;
     }
 
     function close() {
@@ -109,6 +138,8 @@ ShellRoot {
             return;
         root.quitting = true;
         root.closing = true;
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         root.reveal = 0;
         // Give the exit animation and any pending state-file write a moment to
         // land before the process exits.
@@ -132,10 +163,8 @@ ShellRoot {
         id: startupTimer
         interval: 900
         onTriggered: {
-            if (!root.manualOpen && !root.disabledWelcome) {
-                root.shown = true;
-                root.reveal = 1;
-            }
+            if (!root.manualOpen && !root.disabledWelcome)
+                root.showWindow();
         }
     }
 
@@ -192,9 +221,52 @@ ShellRoot {
 
         Loader {
             anchors.fill: card
+            opacity: root.reveal
             z: 1000
             source: "SoftwareDimOverlay.qml"
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
+        }
+
+        ScreencopyView {
+            id: glassCapture
+            anchors.fill: parent
+            opacity: 0.001
+            captureSource: Theme.glassEnabled ? window.screen : null
+            live: false
+            paintCursor: false
+        }
+
+        Timer {
+            id: glassPrimeTimer
+            interval: 120
+            onTriggered: root.primeGlass()
+        }
+
+        // Turning the setting on while this surface is already open must hide
+        // it for one capture frame, otherwise the frozen backdrop would contain
+        // the surface itself.
+        Connections {
+            target: Theme
+            function onGlassEnabledChanged() {
+                if (Theme.glassEnabled && root.shown && !root.closing) {
+                    root.reveal = 0;
+                    glassCapture.live = true;
+                    glassPrimeTimer.restart();
+                } else if (!Theme.glassEnabled && !root.closing) {
+                    glassPrimeTimer.stop();
+                    glassCapture.live = false;
+                    root.reveal = 1;
+                }
+            }
+        }
+
+        Connections {
+            target: glassCapture
+            function onHasContentChanged() {
+                if (glassCapture.hasContent && !root.closing
+                    && root.reveal === 0)
+                    root.primeGlass();
+            }
         }
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
@@ -231,8 +303,36 @@ ShellRoot {
             anchors.centerIn: parent
             radius: Theme.panelRadius
             color: Theme.panelFill(Theme.surface, "welcome")
-            border.width: 1
+            border.width: Theme.glassEnabled ? 0 : 1
             border.color: Theme.border
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                visible: Theme.glassEnabled && !glassCapture.hasContent
+                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -2
+            }
+
+            GlassSurface {
+                anchors.fill: parent
+                radius: card.radius
+                active: Theme.glassEnabled && glassCapture.hasContent
+                backdrop: glassCapture
+                sourceRect: {
+                    const p = card.mapToItem(window.contentItem, 0, 0);
+                    const s = card.scale;
+                    return Qt.rect(p.x, p.y, card.width * s, card.height * s);
+                }
+                margin: 48
+                pad: 10
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                strength: Theme.glassStrength
+                dark: !Theme.lightMode
+                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -1
+            }
 
             opacity: root.reveal
             scale: Theme.motionEnterScale + (1 - Theme.motionEnterScale) * root.reveal

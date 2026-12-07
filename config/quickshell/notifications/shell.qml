@@ -4,11 +4,22 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
+import "shared"
 
 // Desktop notification daemon with stacked popups. State and look are shared
 // with the rest of the desktop through ~/.config/quickshell/settings.json.
 ShellRoot {
     id: root
+
+    // Theme singletons cannot run their own Timer on Quickshell 0.3.2, so
+    // reload settings.json from the shell root. This also applies the liquid
+    // glass toggle to panels that are already running.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: Theme.reload()
+    }
 
     readonly property bool atTop: Theme.notifyPosition.startsWith("top")
     readonly property bool atBottom: Theme.notifyPosition.startsWith("bottom")
@@ -63,13 +74,31 @@ ShellRoot {
         if (popupModel.count > 0) {
             windowExitTimer.stop();
             closing = false;
+            const wasShown = windowShown && reveal > 0.001;
             windowShown = true;
-            reveal = 1;
+            // Wait for one clean backdrop frame before the first card is
+            // drawn, so the glass never contains the notification itself.
+            if (Theme.glassEnabled && !wasShown) {
+                reveal = 0;
+                glassCapture.live = true;
+                glassPrimeTimer.restart();
+            } else {
+                reveal = 1;
+            }
         } else if (windowShown && !closing) {
             closing = true;
+            glassPrimeTimer.stop();
+            glassCapture.live = false;
             reveal = 0;
             windowExitTimer.restart();
         }
+    }
+
+    function primeGlass(): void {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!closing && popupModel.count > 0)
+            reveal = 1;
     }
 
     function loadHistory(): void {
@@ -316,6 +345,10 @@ ShellRoot {
             // The card's own opacity drives both entrance and exit. It stays
             // alive in the model until the slide-out animation has finished.
             readonly property real slideProgress: Math.min(card.opacity, root.reveal)
+            // Entrance/exit animation only. root.reveal can force the whole
+            // card invisible while the glass capture takes its backdrop frame,
+            // so this must never be written to opacity directly.
+            property real shownOpacity: 0
 
             readonly property color urgencyColor: !card.notif ? Theme.accent
                 : (card.notif.urgency === NotificationUrgency.Critical ? Theme.red
@@ -326,10 +359,38 @@ ShellRoot {
             implicitHeight: content.implicitHeight + 24
             radius: Theme.panelRadius
             color: Theme.panelFill(Theme.surface, "notifications")
-            border.width: 1
+            border.width: Theme.glassEnabled ? 0 : 1
             border.color: Theme.border
 
-            opacity: 0
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                visible: Theme.glassEnabled && !glassCapture.hasContent
+                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -2
+            }
+
+            GlassSurface {
+                anchors.fill: parent
+                radius: card.radius
+                active: Theme.glassEnabled && glassCapture.hasContent
+                backdrop: glassCapture
+                sourceRect: {
+                    const p = card.mapToItem(window.contentItem, 0, 0);
+                    return Qt.rect(window.glassOriginX + p.x,
+                        window.glassOriginY + p.y, card.width, card.height);
+                }
+                margin: 48
+                pad: 10
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                strength: Theme.glassStrength
+                dark: !Theme.lightMode
+                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -1
+            }
+
+            opacity: Math.min(card.shownOpacity, root.reveal)
             scale: Theme.motionEnterScale
             transform: Translate {
                 x: root.atLeft
@@ -361,14 +422,14 @@ ShellRoot {
             Behavior on color { ColorAnimation { duration: Theme.motionFast } }
 
             Component.onCompleted: {
-                card.opacity = 1;
+                card.shownOpacity = 1;
                 card.scale = 1;
             }
 
             onClosingChanged: {
                 if (!card.closing)
                     return;
-                card.opacity = 0;
+                card.shownOpacity = 0;
                 card.scale = Theme.motionEnterScale;
                 exitRemoveTimer.start();
             }
@@ -547,6 +608,12 @@ ShellRoot {
 
         implicitWidth: root.cardWidth + root.edgeMargin * 2
         implicitHeight: Math.max(1, cards.implicitHeight + root.edgeMargin * 2)
+        // Global position of the corner surface, used to line the screen
+        // capture up with the real output.
+        readonly property int glassOriginX: window.screen
+            ? (root.atLeft ? 0 : Math.round(window.screen.width - window.width)) : 0
+        readonly property int glassOriginY: window.screen
+            ? (root.atTop ? 0 : Math.round(window.screen.height - window.height)) : 0
         Behavior on implicitHeight {
             NumberAnimation {
                 duration: Theme.motionBase
@@ -562,8 +629,57 @@ ShellRoot {
 
         Loader {
             anchors.fill: parent
+            opacity: root.reveal
             z: 1000
             source: "SoftwareDimOverlay.qml"
+        }
+
+        // Screen capture shared by every card in this corner surface. The
+        // item is screen-sized and offset by the window origin; each card
+        // reads its own rectangle out of it.
+        ScreencopyView {
+            id: glassCapture
+            x: -window.glassOriginX
+            y: -window.glassOriginY
+            width: window.screen ? window.screen.width : 1
+            height: window.screen ? window.screen.height : 1
+            opacity: 0.001
+            captureSource: Theme.glassEnabled ? window.screen : null
+            live: false
+            paintCursor: false
+        }
+
+        Timer {
+            id: glassPrimeTimer
+            interval: 120
+            onTriggered: root.primeGlass()
+        }
+
+        // Turning the setting on while this surface is already open must hide
+        // it for one capture frame, otherwise the frozen backdrop would contain
+        // the surface itself.
+        Connections {
+            target: Theme
+            function onGlassEnabledChanged() {
+                if (Theme.glassEnabled && root.windowShown && popupModel.count > 0 && !root.closing) {
+                    root.reveal = 0;
+                    glassCapture.live = true;
+                    glassPrimeTimer.restart();
+                } else if (!Theme.glassEnabled && !root.closing) {
+                    glassPrimeTimer.stop();
+                    glassCapture.live = false;
+                    root.reveal = 1;
+                }
+            }
+        }
+
+        Connections {
+            target: glassCapture
+            function onHasContentChanged() {
+                if (glassCapture.hasContent && !root.closing
+                    && root.reveal === 0)
+                    root.primeGlass();
+            }
         }
 
         Column {

@@ -5,12 +5,23 @@ import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "shared"
 
 // Quickshell Settings — desktop control center.
 // Manages wallpaper (drawn by Quickshell), top bar appearance (live via the
 // Theme singleton) and the Hyprland look & feel / autostart / environment.
 ShellRoot {
     id: root
+
+    // Theme singletons cannot run their own Timer on Quickshell 0.3.2, so
+    // reload settings.json from the shell root. This also applies the liquid
+    // glass toggle to panels that are already running.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: Theme.reload()
+    }
 
     readonly property string home: Quickshell.env("HOME") || ""
     readonly property string settingsPath: home + "/.config/quickshell/settings.json"
@@ -193,6 +204,10 @@ ShellRoot {
         add("Alacritty blur", 2, "", "terminal background");
         add("Alacritty blur strength", 2, "", "terminal amount");
         add("Hyprland blur radius", 2, "", "amount compositor");
+        add("Liquid glass", 2, "", "quickshell glass blur refraction transparency effects");
+        add("Glass strength", 2, "", "quickshell glass refraction liquid amount");
+        add("Glass blur", 2, "", "quickshell glass background radius");
+        add("Glass tint", 2, "", "quickshell glass colour opacity");
 
         // Input
         add("Layout", 3, "Keyboard", "keyboard xkb us");
@@ -582,6 +597,13 @@ ShellRoot {
     property bool alacrittyBlur: true
     property int alacrittyBlurStrength: 60
 
+    // Quickshell liquid glass (rendered by the bar and popups themselves, not
+    // by the compositor).
+    property bool glassEnabled: false
+    property int glassStrength: 100
+    property int glassBlur: 14
+    property int glassTint: 28
+
     // Animations (hyprland/animations.lua is generated on Apply)
     property string animWindowOpen: "popin 87%"
     property string animWindowClose: "popin 87%"
@@ -914,6 +936,12 @@ ShellRoot {
                 animCloseCurve: "linear",
                 animSpeed: 10
             },
+            effects: {
+                glass: false,
+                glassStrength: 100,
+                glassBlur: 14,
+                glassTint: 28
+            },
             idle: {
                 enabled: true,
                 dim: true,
@@ -1098,6 +1126,7 @@ ShellRoot {
         const p = b.pills || ({});
         const e = b.elements || ({});
         const h = (s && s.hypr) || ({});
+        const fx = (s && s.effects) || ({});
         const idle = (s && s.idle) || ({});
         const n = (s && s.notifications) || ({});
         const c = (s && s.cursor) || ({});
@@ -1204,6 +1233,14 @@ ShellRoot {
         alacrittyBlur = asBool(h.alacrittyBlur, d.hypr.alacrittyBlur);
         alacrittyBlurStrength = Math.max(0, Math.min(100,
             asInt(h.alacrittyBlurStrength, d.hypr.alacrittyBlurStrength)));
+
+        glassEnabled = asBool(fx.glass, d.effects.glass);
+        glassStrength = Math.max(25, Math.min(200,
+            asInt(fx.glassStrength, d.effects.glassStrength)));
+        glassBlur = Math.max(2, Math.min(48,
+            asInt(fx.glassBlur, d.effects.glassBlur)));
+        glassTint = Math.max(0, Math.min(80,
+            asInt(fx.glassTint, d.effects.glassTint)));
 
         animWindowOpen = windowAnimStyles.indexOf(h.animWindowOpen) >= 0
             ? h.animWindowOpen : d.hypr.animWindowOpen;
@@ -1344,6 +1381,12 @@ ShellRoot {
                 animOpenCurve: animOpenCurve,
                 animCloseCurve: animCloseCurve,
                 animSpeed: animSpeed
+            },
+            effects: {
+                glass: glassEnabled,
+                glassStrength: glassStrength,
+                glassBlur: glassBlur,
+                glassTint: glassTint
             },
             idle: {
                 enabled: idleEnabled,
@@ -3134,7 +3177,21 @@ ShellRoot {
 
         closing = false;
         shown = true;
-        reveal = 1;
+        // Keep the panel hidden until one clean backdrop frame is captured.
+        if (Theme.glassEnabled) {
+            reveal = 0;
+            glassCapture.live = true;
+            glassPrimeTimer.restart();
+        } else {
+            reveal = 1;
+        }
+    }
+
+    function primeGlass() {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!closing && shown)
+            reveal = 1;
     }
 
     // Keep the daemon warm so the next open is instant. open() always calls
@@ -3150,6 +3207,8 @@ ShellRoot {
             return;
         }
         closing = true;
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         reveal = 0;
         hideTimer.restart();
     }
@@ -3575,9 +3634,52 @@ ShellRoot {
 
         Loader {
             anchors.fill: card
+            opacity: root.reveal
             z: 1000
             source: "SoftwareDimOverlay.qml"
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
+        }
+
+        ScreencopyView {
+            id: glassCapture
+            anchors.fill: parent
+            opacity: 0.001
+            captureSource: Theme.glassEnabled ? window.screen : null
+            live: false
+            paintCursor: false
+        }
+
+        Timer {
+            id: glassPrimeTimer
+            interval: 120
+            onTriggered: root.primeGlass()
+        }
+
+        // Turning the setting on while this surface is already open must hide
+        // it for one capture frame, otherwise the frozen backdrop would contain
+        // the surface itself.
+        Connections {
+            target: Theme
+            function onGlassEnabledChanged() {
+                if (Theme.glassEnabled && root.shown && !root.closing) {
+                    root.reveal = 0;
+                    glassCapture.live = true;
+                    glassPrimeTimer.restart();
+                } else if (!Theme.glassEnabled && !root.closing) {
+                    glassPrimeTimer.stop();
+                    glassCapture.live = false;
+                    root.reveal = 1;
+                }
+            }
+        }
+
+        Connections {
+            target: glassCapture
+            function onHasContentChanged() {
+                if (glassCapture.hasContent && !root.closing
+                    && root.reveal === 0)
+                    root.primeGlass();
+            }
         }
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
@@ -3600,8 +3702,36 @@ ShellRoot {
             anchors.centerIn: parent
             radius: Theme.panelRadius
             color: Theme.panelFill(Theme.surface, "settings")
-            border.width: 1
+            border.width: Theme.glassEnabled ? 0 : 1
             border.color: Theme.border
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                visible: Theme.glassEnabled && !glassCapture.hasContent
+                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -2
+            }
+
+            GlassSurface {
+                anchors.fill: parent
+                radius: card.radius
+                active: Theme.glassEnabled && glassCapture.hasContent
+                backdrop: glassCapture
+                sourceRect: {
+                    const p = card.mapToItem(window.contentItem, 0, 0);
+                    const s = card.scale;
+                    return Qt.rect(p.x, p.y, card.width * s, card.height * s);
+                }
+                margin: 48
+                pad: 10
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                strength: Theme.glassStrength
+                dark: !Theme.lightMode
+                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -1
+            }
 
             opacity: root.reveal
             scale: fitScale * (Theme.motionEnterScale + (1 - Theme.motionEnterScale) * root.reveal)

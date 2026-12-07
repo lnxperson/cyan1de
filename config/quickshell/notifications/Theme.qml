@@ -53,15 +53,34 @@ QtObject {
     }
     property var hyprData: data.hypr || ({})
     property var notifyData: data.notifications || ({})
+    property var effectsData: data.effects || ({})
 
-    // Quickshell surfaces use their saved opaque colours. Blur remains a
-    // compositor effect for ordinary windows only.
+    // Optional Quickshell-rendered liquid glass. The shader lives in
+    // shared/GlassSurface.qml; the compositor's own window blur is not
+    // involved, so these panes work with Hyprland blur disabled.
+    readonly property bool glassEnabled: effectsData.glass === true
+    readonly property real glassStrength: {
+        const n = Number(effectsData.glassStrength);
+        return isFinite(n) ? Math.max(25, Math.min(200, n)) / 100 : 1.0;
+    }
+    readonly property int glassBlur: {
+        const n = Number(effectsData.glassBlur);
+        return isFinite(n) ? Math.max(2, Math.min(48, Math.round(n))) : 14;
+    }
+    readonly property real glassTint: {
+        const n = Number(effectsData.glassTint);
+        return isFinite(n) ? Math.max(0, Math.min(80, n)) / 100 : 0.28;
+    }
+
+    // Quickshell surfaces use their saved opaque colours. When liquid glass
+    // is on the pane itself is drawn by GlassSurface, so the plain colour
+    // behind it becomes transparent.
     function panelFill(color, panel, alpha) {
-        return color;
+        return glassEnabled ? "transparent" : color;
     }
 
     function popupFill(color) {
-        return color;
+        return glassEnabled ? "transparent" : color;
     }
     property string lastText: ""
 

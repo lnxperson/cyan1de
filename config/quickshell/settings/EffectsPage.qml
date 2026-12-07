@@ -154,6 +154,68 @@ ColumnLayout {
 
     SectionCard {
         Layout.fillWidth: true
+        title: "QUICKSHELL GLASS"
+        subtitle: "Liquid glass is drawn by Quickshell itself behind the bar and its popups, with real backdrop blur and edge refraction. It does not use Hyprland's window blur."
+
+        ToggleRow {
+            Layout.fillWidth: true
+            label: "Liquid glass"
+            hint: "Frosted translucent panels with refracted edges"
+            checked: root.app.glassEnabled
+            onToggled: value => {
+                root.app.glassEnabled = value
+                root.app.queueSave()
+            }
+        }
+
+        SliderField {
+            Layout.fillWidth: true
+            label: "Glass strength"
+            from: 25
+            to: 200
+            value: root.app.glassStrength
+            suffix: "%"
+            enabled: root.app.glassEnabled
+            opacity: enabled ? 1 : 0.45
+            onMoved: value => {
+                root.app.glassStrength = Math.round(value)
+                root.app.queueSave()
+            }
+        }
+
+        SliderField {
+            Layout.fillWidth: true
+            label: "Glass blur"
+            from: 2
+            to: 48
+            value: root.app.glassBlur
+            suffix: "px"
+            enabled: root.app.glassEnabled
+            opacity: enabled ? 1 : 0.45
+            onMoved: value => {
+                root.app.glassBlur = Math.round(value)
+                root.app.queueSave()
+            }
+        }
+
+        SliderField {
+            Layout.fillWidth: true
+            label: "Glass tint"
+            from: 0
+            to: 80
+            value: root.app.glassTint
+            suffix: "%"
+            enabled: root.app.glassEnabled
+            opacity: enabled ? 1 : 0.45
+            onMoved: value => {
+                root.app.glassTint = Math.round(value)
+                root.app.queueSave()
+            }
+        }
+    }
+
+    SectionCard {
+        Layout.fillWidth: true
         title: "BLUR"
 
         ToggleRow {

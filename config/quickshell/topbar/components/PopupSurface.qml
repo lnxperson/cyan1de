@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
+import Quickshell.Wayland
+import "shared"
 
 Rectangle {
     id: root
@@ -58,6 +60,41 @@ Rectangle {
     readonly property int contentPadY: root.padding
         + (root.attached && !root.attachHorizontal ? root.filletRadius : 0)
 
+    // Screen capture behind the popup. A popup window is small, so the
+    // capture item is made screen-sized and moved by its global position:
+    // GlassSurface then reads a crop of it. The surface is kept invisible
+    // until the first frame arrives, so the capture never contains the popup
+    // itself; the live capture is then stopped and the clean frame is frozen
+    // under the glass.
+    readonly property var popupScreen: root.window
+        ? root.window.screen : (root.window && root.window.bar
+            ? root.window.bar.screen : null)
+    readonly property real popupScreenX: {
+        const w = root.window;
+        if (!w)
+            return 0;
+        const bar = w.bar || (w.ownerWindow || null);
+        const origin = bar && bar.screenOriginX !== undefined
+            ? bar.screenOriginX : 0;
+        return origin + (w.relativeX !== undefined ? w.relativeX : 0);
+    }
+    readonly property real popupScreenY: {
+        const w = root.window;
+        if (!w)
+            return 0;
+        const bar = w.bar || (w.ownerWindow || null);
+        const origin = bar && bar.screenOriginY !== undefined
+            ? bar.screenOriginY : 0;
+        return origin + (w.relativeY !== undefined ? w.relativeY : 0);
+    }
+    readonly property int glassX: root.attached
+        ? root.filletRadius + root.wrapWidth : 0
+    readonly property int glassY: root.attached ? root.wrapWidth : 0
+    readonly property int glassWidth: Math.max(0, root.width - glassX * 2)
+    readonly property int glassHeight: Math.max(0, root.height - glassY * 2)
+    readonly property int glassRadius: root.attached
+        ? Math.max(0, Theme.panelRadius - root.wrapWidth) : Theme.panelRadius
+
     readonly property int enterX: root.attachEdge === "left"
         ? -Theme.motionEnterOffset
         : (root.attachEdge === "right" ? Theme.motionEnterOffset : 0)
@@ -67,7 +104,7 @@ Rectangle {
 
     radius: root.attached ? 0 : Theme.panelRadius
     color: root.attached ? "transparent" : Theme.popupFill(Theme.surface)
-    border.width: root.attached ? 0 : 1
+    border.width: (root.attached || Theme.glassEnabled) ? 0 : 1
     border.color: Theme.border
 
     opacity: root.reveal
@@ -355,7 +392,7 @@ Rectangle {
         root.z = 1;
         root.hideDelay = Theme.motionFast + 20;
         root.ensureVisible();
-        root.reveal = 1;
+        root.beginGlass();
         openFocusTimer.restart();
     }
 
@@ -363,6 +400,8 @@ Rectangle {
         if (!root.window || !root.window.visible || root.closing)
             return;
         openFocusTimer.stop();
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         root.closing = true;
         root.hideDelay = Theme.motionFast + 20;
         root.reveal = 0;
@@ -375,6 +414,8 @@ Rectangle {
     function reset() {
         hideTimer.stop();
         openFocusTimer.stop();
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         root.closing = false;
         root.instantReveal = false;
         root.showFocusOutline = false;
@@ -408,6 +449,101 @@ Rectangle {
         visible: !root.attached
         radius: parent.radius + 1
         color: "#55000000"
+    }
+
+    // One snapshot of the screen behind the popup. The item is screen-sized
+    // and shifted by the popup's global position so the capture's local
+    // coordinates match the screen. It is pointed at the screen while the
+    // popup surface is still fully transparent (see open()), so it captures
+    // the desktop and windows underneath, never the popup itself.
+    ScreencopyView {
+        id: glassCapture
+        x: -root.popupScreenX
+        y: -root.popupScreenY
+        width: root.popupScreen ? root.popupScreen.width : 1
+        height: root.popupScreen ? root.popupScreen.height : 1
+        opacity: 0.001
+        captureSource: Theme.glassEnabled ? root.popupScreen : null
+        live: false
+        paintCursor: false
+    }
+
+    // Give the compositor a moment to deliver the first frame. If it never
+    // arrives the popup still opens, over the flat fallback pane.
+    Timer {
+        id: glassPrimeTimer
+        interval: 120
+        onTriggered: root.primeGlass()
+    }
+
+    // If liquid glass is enabled from Settings while this surface is already
+    // open, recapture before showing the shader so it cannot contain itself.
+    Connections {
+        target: Theme
+        function onGlassEnabledChanged() {
+            if (Theme.glassEnabled && root.visible && !root.closing)
+                root.beginGlass();
+        }
+    }
+
+    Connections {
+        target: glassCapture
+        function onHasContentChanged() {
+            if (glassCapture.hasContent && root.closing === false
+                && root.reveal === 0)
+                root.primeGlass();
+        }
+    }
+
+    function beginGlass() {
+        if (!Theme.glassEnabled) {
+            root.reveal = 1;
+            return;
+        }
+        // Keep the whole surface transparent until the capture is ready: a
+        // mapped-but-empty popup leaves no pixels in the compositor output.
+        root.reveal = 0;
+        glassCapture.live = true;
+        glassPrimeTimer.restart();
+    }
+
+    function primeGlass() {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!root.closing)
+            root.reveal = 1;
+    }
+
+    Rectangle {
+        x: root.glassX
+        y: root.glassY
+        width: root.glassWidth
+        height: root.glassHeight
+        radius: root.glassRadius
+        visible: Theme.glassEnabled && !glassCapture.hasContent
+        color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        z: -1
+    }
+
+    GlassSurface {
+        x: root.glassX
+        y: root.glassY
+        width: root.glassWidth
+        height: root.glassHeight
+        radius: root.glassRadius
+        active: Theme.glassEnabled && glassCapture.hasContent
+        backdrop: glassCapture
+        sourceRect: Qt.rect(root.popupScreenX + x, root.popupScreenY + y,
+            width, height)
+        margin: 48
+        pad: 10
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength
+        shadow: root.attached ? 0 : 1
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        z: -1
     }
 
     Flickable {

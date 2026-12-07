@@ -6,6 +6,7 @@ import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "shared"
 
 // Portable emoji picker. Bound to SUPER + . in Hyprland. The chosen emoji is
 // copied to the clipboard and pasted into the window that was focused before
@@ -13,6 +14,15 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
 
+    // Theme singletons cannot run their own Timer on Quickshell 0.3.2, so
+    // reload settings.json from the shell root. This also applies the liquid
+    // glass toggle to panels that are already running.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: Theme.reload()
+    }
     property bool shown: false
     property real reveal: 0
     property bool closing: false
@@ -1026,8 +1036,22 @@ ShellRoot {
         root.closing = false;
         closeTimer.stop();
         root.shown = true;
-        root.reveal = 1;
+        // Keep the card hidden until one clean backdrop frame is captured.
+        if (Theme.glassEnabled) {
+            root.reveal = 0;
+            glassCapture.live = true;
+            glassPrimeTimer.restart();
+        } else {
+            root.reveal = 1;
+        }
         focusTimer.restart();
+    }
+
+    function primeGlass() {
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
+        if (!root.closing && root.shown)
+            root.reveal = 1;
     }
 
     function open() {
@@ -1049,6 +1073,8 @@ ShellRoot {
         if (!root.shown || root.closing)
             return;
         root.closing = true;
+        glassPrimeTimer.stop();
+        glassCapture.live = false;
         root.reveal = 0;
         focusTimer.stop();
         closeTimer.restart();
@@ -1251,9 +1277,52 @@ ShellRoot {
 
         Loader {
             anchors.fill: card
+            opacity: root.reveal
             z: 1000
             source: "SoftwareDimOverlay.qml"
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
+        }
+
+        ScreencopyView {
+            id: glassCapture
+            anchors.fill: parent
+            opacity: 0.001
+            captureSource: Theme.glassEnabled ? window.screen : null
+            live: false
+            paintCursor: false
+        }
+
+        Timer {
+            id: glassPrimeTimer
+            interval: 120
+            onTriggered: root.primeGlass()
+        }
+
+        // Turning the setting on while this surface is already open must hide
+        // it for one capture frame, otherwise the frozen backdrop would contain
+        // the surface itself.
+        Connections {
+            target: Theme
+            function onGlassEnabledChanged() {
+                if (Theme.glassEnabled && root.shown && !root.closing) {
+                    root.reveal = 0;
+                    glassCapture.live = true;
+                    glassPrimeTimer.restart();
+                } else if (!Theme.glassEnabled && !root.closing) {
+                    glassPrimeTimer.stop();
+                    glassCapture.live = false;
+                    root.reveal = 1;
+                }
+            }
+        }
+
+        Connections {
+            target: glassCapture
+            function onHasContentChanged() {
+                if (glassCapture.hasContent && !root.closing
+                    && root.reveal === 0)
+                    root.primeGlass();
+            }
         }
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
@@ -1273,8 +1342,32 @@ ShellRoot {
             anchors.verticalCenterOffset: -30
             radius: Theme.panelRadius
             color: Theme.panelFill(Theme.surface, "popups")
-            border.width: 1
+            border.width: Theme.glassEnabled ? 0 : 1
             border.color: Theme.border
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                visible: Theme.glassEnabled && !glassCapture.hasContent
+                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -2
+            }
+
+            GlassSurface {
+                anchors.fill: parent
+                radius: card.radius
+                active: Theme.glassEnabled && glassCapture.hasContent
+                backdrop: glassCapture
+                sourceRect: Qt.rect(card.x, card.y, width, height)
+                margin: 48
+                pad: 10
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                strength: Theme.glassStrength
+                dark: !Theme.lightMode
+                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -1
+            }
 
             opacity: root.reveal
             scale: Theme.motionEnterScale

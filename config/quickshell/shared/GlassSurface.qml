@@ -1,0 +1,129 @@
+import QtQuick
+
+// Liquid-glass pane drawn entirely by Quickshell. The caller supplies a
+// backdrop item whose local (0,0) is the top-left of the screen (a wallpaper
+// image for the bar, a live screen capture for popups) plus the region of that
+// backdrop that sits behind this pane. The shader refracts and blurs that
+// region, then draws it as a rounded rectangle.
+
+Item {
+    id: root
+
+    property Item backdrop: null
+    // Region of the backdrop behind this pane, in backdrop/screen coordinates.
+    property rect sourceRect: Qt.rect(0, 0, 0, 0)
+    // How much extra backdrop to capture beyond the shadow padding, so the
+    // refraction and blur near the edge have real pixels to pull in.
+    property int margin: 48
+    // Padding inside the shader item for the drop shadow.
+    property int pad: 10
+    property real radius: 0
+    property real tint: 0.28
+    property real strength: 1.0
+    property real blur: 14
+    property real shadow: 1.0
+    property bool dark: true
+    property bool active: true
+    // Debug view for development: 1 shows the raw backdrop texture.
+    property real debug: 0
+    // Flat pane used while the shader is loading or unavailable. Callers pass
+    // their own surface colour so this component stays theme-agnostic.
+    property color fallbackColor: "#cc1e1e20"
+    property color fallbackBorder: "transparent"
+
+    readonly property real shaderWidth: root.width + root.pad * 2
+    readonly property real shaderHeight: root.height + root.pad * 2
+
+    // The capture crop normally extends `pad + margin` beyond the pane so the
+    // refraction has real pixels to pull from. A pane at the screen edge would
+    // push that rectangle into negative coordinates, which makes the capture
+    // unrenderable on some compositors, so clamp the crop to the backdrop and
+    // carry the missing part in srcOffset instead.
+    readonly property real backdropWidth: root.backdrop
+        ? (root.backdrop.width > 0 ? root.backdrop.width
+            : root.backdrop.implicitWidth) : 0
+    readonly property real backdropHeight: root.backdrop
+        ? (root.backdrop.height > 0 ? root.backdrop.height
+            : root.backdrop.implicitHeight) : 0
+    readonly property real cropLeft: Math.max(0, Math.floor(root.sourceRect.x
+        - root.pad - root.margin))
+    readonly property real cropTop: Math.max(0, Math.floor(root.sourceRect.y
+        - root.pad - root.margin))
+    readonly property real cropRight: root.backdropWidth > 0
+        ? Math.min(root.backdropWidth, Math.ceil(root.sourceRect.x
+            + root.width + root.pad + root.margin))
+        : root.cropLeft + root.width + (root.pad + root.margin) * 2
+    readonly property real cropBottom: root.backdropHeight > 0
+        ? Math.min(root.backdropHeight, Math.ceil(root.sourceRect.y
+            + root.height + root.pad + root.margin))
+        : root.cropTop + root.height + (root.pad + root.margin) * 2
+    readonly property real cropWidth: Math.max(1, root.cropRight - root.cropLeft)
+    readonly property real cropHeight: Math.max(1, root.cropBottom - root.cropTop)
+    readonly property vector2d backdropOffset: Qt.vector2d(
+        root.sourceRect.x - root.pad - root.cropLeft,
+        root.sourceRect.y - root.pad - root.cropTop)
+    readonly property bool ready: root.active && root.backdrop !== null
+        && root.width > 0 && root.height > 0 && fx.status === ShaderEffect.Compiled
+
+    visible: root.active
+    clip: false
+
+
+    ShaderEffectSource {
+        id: crop
+        sourceItem: root.backdrop
+        sourceRect: Qt.rect(root.cropLeft, root.cropTop,
+            root.cropWidth, root.cropHeight)
+        textureSize: Qt.size(Math.max(1, Math.round(root.cropWidth)),
+            Math.max(1, Math.round(root.cropHeight)))
+        hideSource: true
+        live: root.ready
+        mipmap: true
+        visible: false
+    }
+
+    // Flat fallback while the shader is compiled or if the platform cannot
+    // render it. The caller's own surface colour is the final fallback.
+    Rectangle {
+        anchors.fill: parent
+        radius: root.radius
+        visible: root.active && fx.status !== ShaderEffect.Compiled
+        color: root.fallbackColor
+        border.width: root.fallbackBorder === "transparent" ? 0 : 1
+        border.color: root.fallbackBorder
+    }
+
+    ShaderEffect {
+        id: fx
+
+        x: -root.pad
+        y: -root.pad
+        width: root.shaderWidth
+        height: root.shaderHeight
+        visible: root.active
+        fragmentShader: Qt.resolvedUrl("shaders/liquidglass.frag.qsb")
+
+        property variant src: crop
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property vector2d glassSize: Qt.vector2d(root.width, root.height)
+        property vector2d srcSize: Qt.vector2d(root.cropWidth, root.cropHeight)
+        property vector2d srcOffset: root.backdropOffset
+        property real pad: root.pad
+        property real radius: root.radius
+        property real bezel: Math.min(root.height * 0.36, 26)
+        property real thickness: 18 * root.strength
+        property real dispersion: 0.05 * root.strength
+        property real blurPx: root.blur
+        property real tintMix: root.tint * 0.55
+        property real saturation: 1.22
+        property real dark: root.dark ? 1 : 0
+        property real debug: root.debug
+        property real rim: 0.45
+        property real grain: 0.02
+        property real magnify: 0.02 * root.strength
+        property real shadowAmt: root.shadow
+        property real rimTint: 1
+        property real ringW: 0
+        property real flatInner: 0
+    }
+}

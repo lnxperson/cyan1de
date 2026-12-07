@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "shared"
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
@@ -1385,7 +1386,67 @@ PanelWindow {
     readonly property real unifiedRadius: bar.cornersAttached ? 0 : Theme.pillRadius
     readonly property int unifiedBorderWidth: bar.cornersAttached ? 0 : 1
 
+    // Liquid glass reads the wallpaper behind the bar. Windows never sit under
+    // an attached bar (its exclusive zone reserves the strip), so the wallpaper
+    // is the correct, live backdrop and no screen capture is needed here.
+    // The item is hidden but still rendered into the glass shader's texture.
+    Item {
+        id: glassBackdrop
+        visible: true
+        opacity: 0
+        enabled: false
+        x: -bar.screenOriginX
+        y: -bar.screenOriginY
+        width: bar.screen ? bar.screen.width : 1
+        height: bar.screen ? bar.screen.height : 1
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.bg
+        }
+
+        Image {
+            anchors.fill: parent
+            asynchronous: true
+            cache: false
+            smooth: true
+            source: Theme.resolvedWallpaper.length > 0
+                ? "file://" + Theme.resolvedWallpaper : ""
+            fillMode: Theme.wallpaperMode === "fit"
+                ? Image.PreserveAspectFit
+                : (Theme.wallpaperMode === "stretch"
+                    ? Image.Stretch : Image.PreserveAspectCrop)
+        }
+    }
+
+    // Map a rectangle in bar-window coordinates to screen coordinates.
+    function glassRect(x, y, w, h) {
+        return Qt.rect(bar.screenOriginX + x, bar.screenOriginY + y, w, h);
+    }
+
     // Backgrounds are declared before the sections so content draws on top.
+    GlassSurface {
+        visible: Theme.glassEnabled && leftPillBg.visible
+        active: Theme.glassEnabled
+        opacity: leftPillBg.opacity
+        x: leftPillBg.x
+        y: leftPillBg.y
+        width: leftPillBg.width
+        height: leftPillBg.height
+        radius: leftPillBg.radius
+        backdrop: glassBackdrop
+        sourceRect: bar.glassRect(x, y, width, height)
+        margin: 20
+        pad: 4
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength * 0.6
+        shadow: 0
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        z: -1
+    }
+
     Rectangle {
         id: leftPillBg
         visible: (bar.pills || bar.pillsFade > 0.001)
@@ -1411,6 +1472,28 @@ PanelWindow {
         color: Theme.panelFill(Theme.pillFill, "topbar", 0.78)
         border.width: 1
         border.color: Theme.pillBorder
+        z: -1
+    }
+
+    GlassSurface {
+        visible: Theme.glassEnabled && centerPillBg.visible
+        active: Theme.glassEnabled
+        opacity: centerPillBg.opacity
+        x: centerPillBg.x
+        y: centerPillBg.y
+        width: centerPillBg.width
+        height: centerPillBg.height
+        radius: centerPillBg.radius
+        backdrop: glassBackdrop
+        sourceRect: bar.glassRect(x, y, width, height)
+        margin: 20
+        pad: 4
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength * 0.6
+        shadow: 0
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
 
@@ -1442,6 +1525,28 @@ PanelWindow {
         z: -1
     }
 
+    GlassSurface {
+        visible: Theme.glassEnabled && rightPillBg.visible
+        active: Theme.glassEnabled
+        opacity: rightPillBg.opacity
+        x: rightPillBg.x
+        y: rightPillBg.y
+        width: rightPillBg.width
+        height: rightPillBg.height
+        radius: rightPillBg.radius
+        backdrop: glassBackdrop
+        sourceRect: bar.glassRect(x, y, width, height)
+        margin: 20
+        pad: 4
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength * 0.6
+        shadow: 0
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        z: -1
+    }
+
     Rectangle {
         id: rightPillBg
         visible: (bar.pills || bar.pillsFade > 0.001)
@@ -1467,6 +1572,28 @@ PanelWindow {
         color: Theme.panelFill(Theme.pillFill, "topbar", 0.78)
         border.width: 1
         border.color: Theme.pillBorder
+        z: -1
+    }
+
+    GlassSurface {
+        visible: Theme.glassEnabled && unifiedBg.visible
+        active: Theme.glassEnabled
+        opacity: unifiedBg.opacity
+        x: unifiedBg.x
+        y: unifiedBg.y
+        width: unifiedBg.width
+        height: unifiedBg.height
+        radius: unifiedBg.radius
+        backdrop: glassBackdrop
+        sourceRect: bar.glassRect(x, y, width, height)
+        margin: 20
+        pad: 4
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength * 0.6
+        shadow: 0
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }
 
@@ -1585,6 +1712,28 @@ PanelWindow {
             }
             Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
         }
+    }
+
+    GlassSurface {
+        visible: Theme.glassEnabled && islandBg.visible
+        active: Theme.glassEnabled
+        opacity: islandBg.opacity
+        x: islandBg.x
+        y: islandBg.y
+        width: islandBg.width
+        height: islandBg.height
+        radius: islandBg.radius
+        backdrop: glassBackdrop
+        sourceRect: bar.glassRect(x, y, width, height)
+        margin: 20
+        pad: 4
+        blur: Theme.glassBlur
+        tint: Theme.glassTint
+        strength: Theme.glassStrength * 0.6
+        shadow: 0
+        dark: !Theme.lightMode
+        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+        z: -1
     }
 
     Rectangle {
