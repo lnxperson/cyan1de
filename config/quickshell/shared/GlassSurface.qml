@@ -24,6 +24,10 @@ Item {
     property real shadow: 1.0
     property bool dark: true
     property bool active: true
+    // Keep the backdrop texture live while the shader is visible. Turn this
+    // off for static backdrops (like the wallpaper) that cover a large area,
+    // so the pane does not re-blur the whole surface every frame.
+    property bool liveBackdrop: true
     // Debug view for development: 1 shows the raw backdrop texture.
     property real debug: 0
     // Flat pane used while the shader is loading or unavailable. Callers pass
@@ -65,6 +69,11 @@ Item {
     readonly property bool ready: root.active && root.backdrop !== null
         && root.width > 0 && root.height > 0 && fx.status === ShaderEffect.Compiled
 
+    // Re-grab a static backdrop (useful when liveBackdrop is off).
+    function refresh() {
+        crop.scheduleUpdate()
+    }
+
     visible: root.active
     clip: false
 
@@ -77,7 +86,7 @@ Item {
         textureSize: Qt.size(Math.max(1, Math.round(root.cropWidth)),
             Math.max(1, Math.round(root.cropHeight)))
         hideSource: true
-        live: root.ready
+        live: root.liveBackdrop && root.ready
         mipmap: true
         visible: false
     }
