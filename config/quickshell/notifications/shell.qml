@@ -101,13 +101,18 @@ ShellRoot {
             reveal = 1;
             return;
         }
+        const wasVisible = reveal > 0.01;
         reveal = 0;
         glassSettleTimer.stop();
         glassCapture.end();
         root.glassCaptured = false;
-        // Always give the compositor a moment to present the cleared
-        // buffer: a surface that was mapped a moment ago can otherwise
-        // be captured from its previous frame.
+        // A fresh open can capture immediately; the window is still
+        // hidden. Only a surface that was already visible needs one
+        // presented frame with the old content cleared first, or the
+        // capture would contain the surface itself.
+        // 50 ms lets the compositor map the transparent surface; an
+        // already-visible surface needs a little longer to clear.
+        glassSettleTimer.interval = wasVisible ? 100 : 50;
         glassSettleTimer.restart();
     }
 
@@ -118,7 +123,6 @@ ShellRoot {
 
     function primeGlass(): void {
         glassSettleTimer.stop();
-        glassCapture.end();
         if (closing || popupModel.count === 0)
             return;
         root.glassCaptured = true;
@@ -409,7 +413,7 @@ ShellRoot {
                 blur: Theme.glassBlur
                 tint: Theme.glassTint
                 strength: Theme.glassStrength
-                dark: false
+                dark: !Theme.lightMode
                 fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
                 z: -1
             }

@@ -506,14 +506,18 @@ Rectangle {
         }
         // Keep the whole surface transparent until the capture is ready: a
         // mapped-but-empty popup leaves no pixels in the compositor output.
+        const wasVisible = root.reveal > 0.01;
         root.reveal = 0;
         glassSettleTimer.stop();
         glassCapture.end();
         root.glassCaptured = false;
-        // Even when the surface was hidden, give the compositor a moment to
-        // present the cleared buffer. A popup that was mapped a moment ago can
-        // otherwise be captured from its previous buffer, which would bake the
-        // old popup into the new glass.
+        // A fresh open can capture immediately; the window is still
+        // hidden. Only a surface that was already visible needs one
+        // presented frame with the old content cleared first, or the
+        // capture would contain the surface itself.
+        // 50 ms lets the compositor map the transparent surface; an
+        // already-visible surface needs a little longer to clear.
+        glassSettleTimer.interval = wasVisible ? 100 : 50;
         glassSettleTimer.restart();
     }
 
@@ -524,7 +528,6 @@ Rectangle {
 
     function primeGlass() {
         glassSettleTimer.stop();
-        glassCapture.end();
         if (root.closing)
             return;
         root.glassCaptured = true;
@@ -558,7 +561,7 @@ Rectangle {
         tint: Theme.glassTint
         strength: Theme.glassStrength
         shadow: root.attached ? 0 : 1
-        dark: false
+        dark: !Theme.lightMode
         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
         z: -1
     }

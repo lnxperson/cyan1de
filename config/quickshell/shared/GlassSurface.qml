@@ -22,10 +22,11 @@ Item {
     property real strength: 1.0
     property real blur: 14
     property real shadow: 1.0
-    // The shader's dark-mode tint pulls the backdrop toward black. Panels and
-    // popups sit over real windows, and on a dark backdrop that tint read as a
-    // broken black pane, so every caller uses the milky (light) tint instead.
     property bool dark: true
+    // Flat white lift drawn over the shader in dark mode. The dark tint pulls
+    // dark backdrops toward black; a little veil keeps the pane legible
+    // without the washed-out look of the light-mode (white) tint.
+    property real lighten: 0.09
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this
     // off for static backdrops (like the wallpaper) that cover a large area,
@@ -137,5 +138,15 @@ Item {
         property real rimTint: 1
         property real ringW: 0
         property real flatInner: 0
+    }
+
+    // Above the shader, below the caller's content (GlassSurface itself is
+    // placed behind the content by the caller).
+    Rectangle {
+        anchors.fill: parent
+        radius: root.radius
+        color: "white"
+        opacity: root.active && root.dark ? root.lighten : 0
+        visible: opacity > 0.001
     }
 }

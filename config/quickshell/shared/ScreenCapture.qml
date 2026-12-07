@@ -96,7 +96,13 @@ Item {
     Timer {
         id: timeout
         interval: 400
-        onTriggered: root.finishCapture()
+        onTriggered: root.notifyTimeout()
+    }
+
+    // Reveal the flat pane if the compositor has not answered yet, but keep
+    // retrying: a late frame is still delivered and replaces the flat pane.
+    function notifyTimeout() {
+        root.captured()
     }
 
     function finishCapture() {
