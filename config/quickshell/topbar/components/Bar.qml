@@ -1407,7 +1407,11 @@ PanelWindow {
 
         Image {
             anchors.fill: parent
-            asynchronous: true
+            // The glass pane captures this backdrop exactly once, when the
+            // shader compiles. An asynchronous image is not decoded by then,
+            // so the pane would sample the flat Rectangle below instead of
+            // the wallpaper. Load synchronously so the first frame is correct.
+            asynchronous: false
             cache: false
             smooth: true
             source: Theme.resolvedWallpaper.length > 0
