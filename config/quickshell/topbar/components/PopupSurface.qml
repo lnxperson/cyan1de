@@ -375,8 +375,6 @@ Rectangle {
             root.showFocusOutline = false;
             root.z = 1;
             // The window is gone, so the frozen frame is no longer needed.
-            root.glassCaptured = false;
-            glassCapture.release();
         }
     }
 
@@ -387,6 +385,13 @@ Rectangle {
             root.window.visible = true;
     }
 
+    function refreshWallpaper() {
+        const path = Theme.resolvedWallpaper.length > 0
+            ? "file://" + Theme.resolvedWallpaper : "";
+        root.backdropWallpaper = "";
+        Qt.callLater(function () { root.backdropWallpaper = path; });
+    }
+
     function open() {
         hideTimer.stop();
         root.closing = false;
@@ -395,10 +400,8 @@ Rectangle {
         root.z = 1;
         root.hideDelay = Theme.motionFast + 20;
         root.ensureVisible();
-        if (Theme.glassEnabled && !root.glassCaptured)
-            root.beginGlass();
-        else
-            root.reveal = 1;
+        root.reveal = 1;
+        root.refreshWallpaper();
         openFocusTimer.restart();
     }
 
@@ -406,9 +409,6 @@ Rectangle {
         if (!root.window || !root.window.visible || root.closing)
             return;
         openFocusTimer.stop();
-        glassSettleTimer.stop();
-        glassCapture.end();
-        root.glassCaptured = false;
         root.closing = true;
         root.hideDelay = Theme.motionFast + 20;
         root.reveal = 0;
@@ -421,9 +421,6 @@ Rectangle {
     function reset() {
         hideTimer.stop();
         openFocusTimer.stop();
-        glassSettleTimer.stop();
-        glassCapture.release();
-        root.glassCaptured = false;
         root.closing = false;
         root.instantReveal = false;
         root.showFocusOutline = false;
@@ -459,111 +456,73 @@ Rectangle {
         color: "#55000000"
     }
 
-    // Fresh snapshot of the screen behind the popup. ScreenCapture recreates
-    // it on every open so the glass can never show an old wallpaper or an old
-    // workspace, and points of the capture are screen coordinates, matching
-    // GlassSurface.sourceRect.
-    ScreenCapture {
-        id: glassCapture
-        screen: root.popupScreen
-        originX: root.popupScreenX
-        originY: root.popupScreenY
-        onCaptured: root.primeGlass()
+    // Reloaded on every open: a popup window is unmapped between opens and its
+    // scene-graph textures are dropped, so the static image must be re-decoded.
+    property string backdropWallpaper: Theme.resolvedWallpaper.length > 0
+        ? "file://" + Theme.resolvedWallpaper : ""
+
+    // Wallpaper backdrop for the popup glass.
+    // Fallback backdrop while the frozen capture is unavailable (for example
+    // the first frame after a reopen can come back empty). The wallpaper is
+    // always correct and live, so a popup can never fall back to a black pane.
+    Item {
+        id: wallpaperBackdrop
+        visible: true
+        opacity: 0.001
+        x: -root.popupScreenX
+        y: -root.popupScreenY
+        width: root.popupScreen ? root.popupScreen.width : 1
+        height: root.popupScreen ? root.popupScreen.height : 1
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.bg
+        }
+
+        Image {
+            id: backdropImage
+            anchors.fill: parent
+            asynchronous: false
+            cache: false
+            smooth: true
+            source: root.backdropWallpaper
+            fillMode: Theme.wallpaperMode === "fit"
+                ? Image.PreserveAspectFit
+                : (Theme.wallpaperMode === "stretch"
+                    ? Image.Stretch : Image.PreserveAspectCrop)
+        }
     }
 
-    property bool glassCaptured: false
-
-    // Enabling glass while a popup is already visible needs one presented
-    // frame with the popup cleared before capturing, otherwise the frame would
-    // contain the popup itself and the shader would feed on its own output.
-    Timer {
-        id: glassSettleTimer
-        interval: 100
-        onTriggered: root.startGlassCapture()
-    }
-
-    // If liquid glass is enabled from Settings while this surface is already
-    // open, recapture before showing the shader so it cannot contain itself.
-    Connections {
-        target: Theme
-        function onGlassEnabledChanged() {
-            if (Theme.glassEnabled && root.visible && !root.closing)
-                root.beginGlass();
-            else if (!Theme.glassEnabled) {
-                glassSettleTimer.stop();
-                glassCapture.release();
-                root.glassCaptured = false;
-                if (!root.closing)
-                    root.reveal = 1;
+    Loader {
+        x: root.glassX
+        y: root.glassY
+        width: root.glassWidth
+        height: root.glassHeight
+        active: Theme.glassEnabled && root.reveal > 0.001
+        sourceComponent: Component {
+            GlassSurface {
+                anchors.fill: parent
+                radius: root.glassRadius
+                active: Theme.glassEnabled
+                backdrop: wallpaperBackdrop
+                hideBackdrop: false
+                sourceRect: Qt.rect(root.popupScreenX + root.glassX,
+                    root.popupScreenY + root.glassY,
+                    root.glassWidth, root.glassHeight)
+                margin: 48
+                pad: 10
+                blur: Theme.glassBlur
+                tint: Theme.glassTint * 0.45
+                lighten: 0.22
+                grain: 0
+                strength: Theme.glassStrength
+                shadow: root.attached ? 0 : 1
+                dark: !Theme.lightMode
+                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                z: -1
             }
+
         }
-    }
-
-    function beginGlass() {
-        if (!Theme.glassEnabled) {
-            root.reveal = 1;
-            return;
-        }
-        // Keep the whole surface transparent until the capture is ready: a
-        // mapped-but-empty popup leaves no pixels in the compositor output.
-        const wasVisible = root.reveal > 0.01;
-        root.reveal = 0;
-        glassSettleTimer.stop();
-        glassCapture.end();
-        root.glassCaptured = false;
-        // A fresh open can capture immediately; the window is still
-        // hidden. Only a surface that was already visible needs one
-        // presented frame with the old content cleared first, or the
-        // capture would contain the surface itself.
-        // 50 ms lets the compositor map the transparent surface; an
-        // already-visible surface needs a little longer to clear.
-        glassSettleTimer.interval = wasVisible ? 100 : 50;
-        glassSettleTimer.restart();
-    }
-
-    function startGlassCapture() {
-        glassSettleTimer.stop();
-        glassCapture.begin();
-    }
-
-    function primeGlass() {
-        glassSettleTimer.stop();
-        if (root.closing)
-            return;
-        root.glassCaptured = true;
-        root.reveal = 1;
-    }
-
-    Rectangle {
-        x: root.glassX
-        y: root.glassY
-        width: root.glassWidth
-        height: root.glassHeight
-        radius: root.glassRadius
-        visible: Theme.glassEnabled && !glassCapture.hasContent
-        color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
-        z: -1
-    }
-
-    GlassSurface {
-        x: root.glassX
-        y: root.glassY
-        width: root.glassWidth
-        height: root.glassHeight
-        radius: root.glassRadius
-        active: Theme.glassEnabled && glassCapture.hasContent
-        backdrop: glassCapture.view
-        sourceRect: Qt.rect(root.popupScreenX + x, root.popupScreenY + y,
-            width, height)
-        margin: 48
-        pad: 10
-        blur: Theme.glassBlur
-        tint: Theme.glassTint
-        strength: Theme.glassStrength
-        shadow: root.attached ? 0 : 1
-        dark: !Theme.lightMode
-        fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
-        z: -1
     }
 
     Flickable {
