@@ -1062,8 +1062,8 @@ ShellRoot {
         // capture would contain the surface itself.
         // 50 ms lets the compositor map the transparent surface; an
         // already-visible surface needs a little longer to clear.
-        glassSettleTimer.interval = wasVisible ? 100 : 50;
-        glassSettleTimer.restart();
+        // The live backdrop is already available; no priming needed.
+        root.startGlassCapture();
     }
 
     function startGlassCapture() {
@@ -1312,9 +1312,15 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        ScreenCapture {
+        DesktopBackdrop {
             id: glassCapture
             screen: window.screen
+                        wallpaperSource: Theme.resolvedWallpaper.length > 0
+                            ? "file://" + Theme.resolvedWallpaper : ""
+                        wallpaperMode: Theme.wallpaperMode
+                        backgroundColor: Theme.bg
+                        opacity: 0.001
+            active: root.shown && !root.closing
             onCaptured: root.primeGlass()
         }
 
@@ -1372,8 +1378,9 @@ ShellRoot {
             GlassSurface {
                 anchors.fill: parent
                 radius: card.radius
-                active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture.view
+                active: Theme.glassEnabled
+                backdrop: glassCapture
+                hideBackdrop: false
                 sourceRect: Qt.rect(card.x, card.y, width, height)
                 margin: 48
                 pad: 10

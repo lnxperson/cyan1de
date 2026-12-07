@@ -3181,44 +3181,7 @@ ShellRoot {
 
         closing = false;
         shown = true;
-        // Keep the panel hidden until one clean backdrop frame is captured.
-        if (Theme.glassEnabled && !glassCaptured) {
-            beginGlass();
-        } else {
-            reveal = 1;
-        }
-    }
-
-    function beginGlass() {
-        if (!Theme.glassEnabled) {
-            reveal = 1;
-            return;
-        }
-        const wasVisible = reveal > 0.01;
-        reveal = 0;
-        glassSettleTimer.stop();
-        glassCapture.end();
-        glassCaptured = false;
-        // A fresh open can capture immediately; the window is still
-        // hidden. Only a surface that was already visible needs one
-        // presented frame with the old content cleared first, or the
-        // capture would contain the surface itself.
-        // 50 ms lets the compositor map the transparent surface; an
-        // already-visible surface needs a little longer to clear.
-        glassSettleTimer.interval = wasVisible ? 100 : 50;
-        glassSettleTimer.restart();
-    }
-
-    function startGlassCapture() {
-        glassSettleTimer.stop();
-        glassCapture.begin();
-    }
-
-    function primeGlass() {
-        glassSettleTimer.stop();
-        if (closing || !shown)
-            return;
-        glassCaptured = true;
+        // The live backdrop is available as soon as the window maps.
         reveal = 1;
     }
 
@@ -3235,9 +3198,6 @@ ShellRoot {
             return;
         }
         closing = true;
-        glassSettleTimer.stop();
-        glassCapture.end();
-        glassCaptured = false;
         reveal = 0;
         hideTimer.restart();
     }
@@ -3248,7 +3208,6 @@ ShellRoot {
         onTriggered: {
             shown = false;
             closing = false;
-            glassCapture.release();
         }
     }
 
@@ -3670,36 +3629,19 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        // Snapshot of the screen behind the panel. It is rebuilt on every open,
-        // so switching wallpaper or workspace is reflected the next time the
-        // panel appears instead of showing the frame from a previous session.
-        ScreenCapture {
+        // Live desktop behind the panel: the wallpaper plus every window on
+        // this workspace. Toplevel captures never include this layer surface,
+        // so the backdrop can stay live and is ready the moment the panel opens.
+        DesktopBackdrop {
             id: glassCapture
             screen: window.screen
-            onCaptured: root.primeGlass()
-        }
-
-        Timer {
-            id: glassSettleTimer
-            interval: 100
-            onTriggered: root.startGlassCapture()
-        }
-
-        // Turning the setting on while this surface is already open must hide
-        // it for one capture frame, otherwise the frozen backdrop would contain
-        // the surface itself.
-        Connections {
-            target: Theme
-            function onGlassEnabledChanged() {
-                if (Theme.glassEnabled && root.shown && !root.closing) {
-                    root.beginGlass();
-                } else if (!Theme.glassEnabled && !root.closing) {
-                    glassSettleTimer.stop();
-                    glassCapture.release();
-                    root.glassCaptured = false;
-                    root.reveal = 1;
-                }
-            }
+            wallpaperSource: Theme.resolvedWallpaper.length > 0
+                ? "file://" + Theme.resolvedWallpaper : ""
+            wallpaperMode: Theme.wallpaperMode
+            backgroundColor: Theme.bg
+            active: root.shown
+            // Invisible, but still rendered so the captures keep updating.
+            opacity: 0.001
         }
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
@@ -3736,8 +3678,9 @@ ShellRoot {
             GlassSurface {
                 anchors.fill: parent
                 radius: card.radius
-                active: Theme.glassEnabled && glassCapture.hasContent
-                backdrop: glassCapture.view
+                active: Theme.glassEnabled
+                backdrop: glassCapture
+                hideBackdrop: false
                 sourceRect: {
                     const p = card.mapToItem(window.contentItem, 0, 0);
                     const s = card.scale;

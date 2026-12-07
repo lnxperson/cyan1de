@@ -10,6 +10,10 @@ Item {
     id: root
 
     property Item backdrop: null
+    // Hide the backdrop item after rendering it into the shader texture. Live
+    // backdrops (DesktopBackdrop) must stay in the scene to keep updating, so
+    // they pass false and remain invisible with opacity ~0 instead.
+    property bool hideBackdrop: true
     // Region of the backdrop behind this pane, in backdrop/screen coordinates.
     property rect sourceRect: Qt.rect(0, 0, 0, 0)
     // How much extra backdrop to capture beyond the shadow padding, so the
@@ -26,7 +30,7 @@ Item {
     // Flat white lift drawn over the shader in dark mode. The dark tint pulls
     // dark backdrops toward black; a little veil keeps the pane legible
     // without the washed-out look of the light-mode (white) tint.
-    property real lighten: 0.09
+    property real lighten: 0.0
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this
     // off for static backdrops (like the wallpaper) that cover a large area,
@@ -89,7 +93,7 @@ Item {
             root.cropWidth, root.cropHeight)
         textureSize: Qt.size(Math.max(1, Math.round(root.cropWidth)),
             Math.max(1, Math.round(root.cropHeight)))
-        hideSource: true
+        hideSource: root.hideBackdrop
         live: root.liveBackdrop && root.ready
         mipmap: true
         visible: false
@@ -127,7 +131,7 @@ Item {
         property real thickness: 18 * root.strength
         property real dispersion: 0.05 * root.strength
         property real blurPx: root.blur
-        property real tintMix: root.tint * 0.55
+        property real tintMix: Math.min(0.85, root.tint * 2.0)
         property real saturation: 1.22
         property real dark: root.dark ? 1 : 0
         property real debug: root.debug
