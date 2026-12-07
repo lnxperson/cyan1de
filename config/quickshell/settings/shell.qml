@@ -3156,6 +3156,11 @@ ShellRoot {
         // Refresh the palette before the panel maps, so the first frame uses
         // the current settings.json instead of the values from the last poll.
         Theme.reload();
+        console.log("SETTINGS open themeSurface=" + Theme.surface
+            + " localSurface=" + root.barSurface
+            + " themeGlass=" + Theme.glassEnabled
+            + " localGlass=" + root.glassEnabled
+            + " dataKeys=" + Object.keys(Theme.data || {}).length);
         applyGtkTheme(themeMode);
         root.clearSearch();
         revealTimer.stop();
@@ -3190,9 +3195,37 @@ ShellRoot {
     // process can never show stale settings.
     // A Quickshell window can sit idle after a property change; request a
     // frame explicitly so toggling glass does not wait for the next key.
-    function refreshGlassSurface() {
-        if (window && window.contentItem)
+    function repaintGlassNow() {
+        if (!window)
+            return;
+        if (window.contentItem)
             window.contentItem.update();
+        if (window._backingWindow) {
+            window._backingWindow.update();
+            window._backingWindow.requestUpdate();
+        }
+    }
+
+    // The Loader removes the glass at the end of the current frame, so keep
+    // asking for a few frames to make sure the frame after that is presented.
+    function refreshGlassSurface() {
+        root.repaintGlassNow();
+        glassRepaintTimer.restart();
+    }
+
+    Timer {
+        id: glassRepaintTimer
+        interval: 60
+        repeat: true
+        running: false
+        property int frames: 0
+        onTriggered: {
+            root.repaintGlassNow();
+            if (++frames >= 4) {
+                frames = 0;
+                stop();
+            }
+        }
     }
 
     function close() {
