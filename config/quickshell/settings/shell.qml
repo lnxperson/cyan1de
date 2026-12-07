@@ -600,6 +600,8 @@ ShellRoot {
     // Quickshell liquid glass (rendered by the bar and popups themselves, not
     // by the compositor).
     property bool glassEnabled: false
+    property string glassWallpaper: Theme.resolvedWallpaper.length > 0
+        ? "file://" + Theme.resolvedWallpaper : ""
     property int glassStrength: 100
     property int glassBlur: 14
     property int glassTint: 28
@@ -3156,11 +3158,6 @@ ShellRoot {
         // Refresh the palette before the panel maps, so the first frame uses
         // the current settings.json instead of the values from the last poll.
         Theme.reload();
-        console.log("SETTINGS open themeSurface=" + Theme.surface
-            + " localSurface=" + root.barSurface
-            + " themeGlass=" + Theme.glassEnabled
-            + " localGlass=" + root.glassEnabled
-            + " dataKeys=" + Object.keys(Theme.data || {}).length);
         applyGtkTheme(themeMode);
         root.clearSearch();
         revealTimer.stop();
@@ -3206,26 +3203,20 @@ ShellRoot {
         }
     }
 
-    // The Loader removes the glass at the end of the current frame, so keep
-    // asking for a few frames to make sure the frame after that is presented.
     function refreshGlassSurface() {
         root.repaintGlassNow();
-        glassRepaintTimer.restart();
     }
 
+    // Quickshell's window only renders on demand, so the first mapped frame
+    // (and the frame right after a glass toggle) can use stale state until
+    // something else asks for a redraw. Keep the window ticking while the
+    // panel is open so the correct frame appears without any input.
     Timer {
         id: glassRepaintTimer
-        interval: 60
+        interval: 100
         repeat: true
-        running: false
-        property int frames: 0
-        onTriggered: {
-            root.repaintGlassNow();
-            if (++frames >= 4) {
-                frames = 0;
-                stop();
-            }
-        }
+        running: root.shown
+        onTriggered: root.repaintGlassNow()
     }
 
     function close() {
@@ -3669,19 +3660,34 @@ ShellRoot {
             onLoaded: item.radius = Qt.binding(function() { return card.radius; })
         }
 
-        // Live desktop behind the panel: the wallpaper plus every window on
-        // this workspace. Toplevel captures never include this layer surface,
-        // so the backdrop can stay live and is ready the moment the panel opens.
-        DesktopBackdrop {
+        // The settings glass blurs the wallpaper. The live window composite
+        // could sit on a stale/empty frame for the first moments after the
+        // panel maps, which made the background look dark until an input event.
+        Item {
             id: glassCapture
-            screen: window.screen
-            wallpaperSource: Theme.resolvedWallpaper.length > 0
-                ? "file://" + Theme.resolvedWallpaper : ""
-            wallpaperMode: Theme.wallpaperMode
-            backgroundColor: Theme.bg
-            active: root.shown
-            // Invisible, but still rendered so the captures keep updating.
+            x: 0
+            y: 0
+            width: window.screen ? window.screen.width : 1
+            height: window.screen ? window.screen.height : 1
+            visible: root.shown
             opacity: 0.001
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.bg
+            }
+
+            Image {
+                anchors.fill: parent
+                asynchronous: false
+                cache: false
+                smooth: true
+                source: root.glassWallpaper
+                fillMode: Theme.wallpaperMode === "fit"
+                    ? Image.PreserveAspectFit
+                    : (Theme.wallpaperMode === "stretch"
+                        ? Image.Stretch : Image.PreserveAspectCrop)
+            }
         }
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive
@@ -3707,15 +3713,7 @@ ShellRoot {
             border.width: root.glassEnabled ? 0 : 1
             border.color: Theme.border
 
-            Rectangle {
-                anchors.fill: parent
-                radius: card.radius
-                visible: root.glassEnabled && !glassCapture.hasContent
-                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
-                z: -2
-            }
-
-                        Loader {
+            Loader {
                 anchors.fill: parent
                 // A fresh shader/FBO per open: a panel window drops its scene-graph
                 // textures when it is unmapped, and an old source can then look stuck.
