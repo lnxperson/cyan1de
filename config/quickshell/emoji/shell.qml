@@ -1375,23 +1375,31 @@ ShellRoot {
                 z: -2
             }
 
-            GlassSurface {
+                        Loader {
                 anchors.fill: parent
-                radius: card.radius
-                active: Theme.glassEnabled
-                backdrop: glassCapture
-                hideBackdrop: false
-                sourceRect: Qt.rect(card.x, card.y, width, height)
-                margin: 48
-                pad: 10
-                blur: Theme.glassBlur
-                tint: Theme.glassTint * 0.45
-                lighten: 0.22
-                grain: 0
-                strength: Theme.glassStrength
-                dark: !Theme.lightMode
-                fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
-                z: -1
+                // A fresh shader/FBO per open: a panel window drops its scene-graph
+                // textures when it is unmapped, and an old source can then look stuck.
+                active: Theme.glassEnabled && root.shown
+                sourceComponent: Component {
+    GlassSurface {
+                    anchors.fill: parent
+                    radius: card.radius
+                    active: Theme.glassEnabled
+                    backdrop: glassCapture
+                    hideBackdrop: false
+                    sourceRect: Qt.rect(card.x, card.y, width, height)
+                    margin: 48
+                    pad: 10
+                    blur: Theme.glassBlur
+                    tint: Theme.glassTint * 0.75
+                    lighten: 0.10
+                    grain: 0
+                    strength: Theme.glassStrength
+                    dark: !Theme.lightMode
+                    fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.9)
+                    z: -1
+                }
+                }
             }
 
             opacity: root.reveal
