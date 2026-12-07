@@ -37,7 +37,21 @@ PopupWindow {
     anchor.rect.x: bar ? bar.popupX(target, width, "center") : 0
     anchor.rect.y: bar ? bar.popupY(target, height, "center") : 0
 
-    function open() { surface.open(); }
+    function open() {
+        // Re-apply the anchor from the current layout. mapToItem() inside
+        // popupX() has no change notification, so a popup opened before the bar
+        // settles can stay anchored at the minimum (8) for the whole session.
+        if (bar) {
+            const clock = target || bar.elementButton("clock");
+            if (clock && target !== clock)
+                target = clock;
+            const w = implicitWidth > 0 ? implicitWidth : width;
+            const h = implicitHeight > 0 ? implicitHeight : height;
+            anchor.rect.x = bar.popupX(clock, w, "center");
+            anchor.rect.y = bar.popupY(clock, h, "center");
+        }
+        surface.open();
+    }
     function close() { surface.close(); }
 
     onVisibleChanged: if (!visible) surface.reset()

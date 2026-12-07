@@ -69,24 +69,34 @@ Rectangle {
     readonly property var popupScreen: root.window
         ? root.window.screen : (root.window && root.window.bar
             ? root.window.bar.screen : null)
-    readonly property real popupScreenX: {
-        const w = root.window;
-        if (!w)
-            return 0;
-        const bar = w.bar || (w.ownerWindow || null);
-        const origin = bar && bar.screenOriginX !== undefined
-            ? bar.screenOriginX : 0;
-        return origin + (w.relativeX !== undefined ? w.relativeX : 0);
+    // The popup position. anchor.rect does not emit change notifications for
+    // its x/y, so a binding to it can stay at its startup value of 0 and every
+    // popup samples the top-left of the wallpaper. Poll it instead.
+    property real popupScreenX: 0
+    property real popupScreenY: 0
+
+    Timer {
+        interval: 50
+        repeat: true
+        running: true
+        onTriggered: {
+            const w = root.window;
+            if (!w || !w.anchor || !w.anchor.rect)
+                return;
+            const bar = w.bar || (w.ownerWindow || null);
+            const ox = bar && bar.screenOriginX !== undefined
+                ? bar.screenOriginX : 0;
+            const oy = bar && bar.screenOriginY !== undefined
+                ? bar.screenOriginY : 0;
+            const nx = ox + w.anchor.rect.x;
+            const ny = oy + w.anchor.rect.y;
+            if (root.popupScreenX !== nx)
+                root.popupScreenX = nx;
+            if (root.popupScreenY !== ny)
+                root.popupScreenY = ny;
+        }
     }
-    readonly property real popupScreenY: {
-        const w = root.window;
-        if (!w)
-            return 0;
-        const bar = w.bar || (w.ownerWindow || null);
-        const origin = bar && bar.screenOriginY !== undefined
-            ? bar.screenOriginY : 0;
-        return origin + (w.relativeY !== undefined ? w.relativeY : 0);
-    }
+
     readonly property int glassX: root.attached
         ? root.filletRadius + root.wrapWidth : 0
     readonly property int glassY: root.attached ? root.wrapWidth : 0
@@ -512,8 +522,8 @@ Rectangle {
                 margin: 48
                 pad: 10
                 blur: Theme.glassBlur
-                tint: Theme.glassTint * 0.45
-                lighten: 0.22
+                tint: Theme.glassTint
+                lighten: 0
                 grain: 0
                 strength: Theme.glassStrength
                 shadow: root.attached ? 0 : 1

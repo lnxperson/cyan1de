@@ -138,9 +138,19 @@ PopupWindow {
             content.cleanup();
     }
 
+    function reanchor() {
+        if (!bar)
+            return;
+        const w = implicitWidth > 0 ? implicitWidth : width;
+        const h = implicitHeight > 0 ? implicitHeight : height;
+        anchor.rect.x = bar.actionPopupX(w);
+        anchor.rect.y = bar.actionPopupY(h);
+    }
+
     function openPopup(content) {
         if (!content || content === host.activeContent)
             return;
+        host.reanchor();
         if (host.activeContent && host.activeContent !== content) {
             host.cleanupContent(host.activeContent);
             host.activeContent.popupSurface.close();
