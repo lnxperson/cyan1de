@@ -43,6 +43,7 @@ layout(std140, binding = 0) uniform buf {
     float ringW;        // width in px of a thin border line along the very edge (0 = none)
     float flatInner;    // 1 = no inner edge shading (the darker inner rim); 0 = original. Appended last, unset = 0
     float lift;         // minimum luminance of the finished glass colour (0 = off)
+    vec3 tintColor;     // colour the flat tint pulls toward (default near black)
 };
 
 layout(binding = 1) uniform sampler2D src;
@@ -169,17 +170,18 @@ void main()
     // ── colour grading: vibrancy, tint, milky lift ──
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(l), col, saturation);
-    vec3 tintC = mix(vec3(1.0), vec3(0.09, 0.09, 0.10), dark);
+    vec3 tintC = mix(vec3(1.0), tintColor, dark);
     col = mix(col, tintC, tintMix);
     col += mix(0.055, 0.020, dark);
 
     // Live backdrops (a window under the glass) can be much darker than the
-    // wallpaper. Lift the finished colour to a readable floor instead of
-    // letting the dark tint crush it to near black; bright backdrops are
-    // already above the floor and stay untouched.
+    // wallpaper. Brighten them with a (capped) multiplier rather than adding a
+    // flat amount: adding lifts the dark background more than the brighter
+    // content, which washes the blur out into a grey pane. A multiplier keeps
+    // the contrast of whatever is behind the glass.
     if (lift > 0.0) {
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col += max(0.0, lift - lum) * mix(vec3(1.0), vec3(1.0, 0.90, 1.12), dark);
+        col *= clamp(lift / max(lum, 0.02), 1.0, 1.9);
     }
 
     // ── depth: soft top sheen, darker lower inner edge ──

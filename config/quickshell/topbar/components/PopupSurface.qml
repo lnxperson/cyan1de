@@ -529,11 +529,12 @@ Rectangle {
                     root.glassWidth, root.glassHeight)
                 margin: 48
                 pad: 10
-                blur: Theme.glassBlur
-                tint: Theme.glassTint
+                blur: Theme.glassBlur * 1.4
+                tint: Theme.glassTint * 0.55
+                tintColor: Theme.surface
                 lighten: 0
                 grain: 0
-                lift: Theme.glassLift
+                lift: Theme.glassLift * 0.7
                 strength: Theme.glassStrength
                 shadow: root.attached ? 0 : 1
                 dark: !Theme.lightMode

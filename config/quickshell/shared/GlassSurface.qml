@@ -38,6 +38,10 @@ Item {
     // can be much darker than the wallpaper, so the panes over them lift the
     // result to a readable floor instead of turning into black glass.
     property real lift: 0.0
+    // Colour the flat tint pulls toward in dark mode. Near black keeps the
+    // wallpaper panes deep; live window panes pass the theme surface so a
+    // grey window behind still reads as tinted glass instead of grey glass.
+    property color tintColor: "#17171a"
     property bool active: true
     // Keep the backdrop texture live while the shader is visible. Turn this
     // off for static backdrops (like the wallpaper) that cover a large area,
@@ -179,6 +183,8 @@ Item {
         property real ringW: 0
         property real flatInner: 0
         property real lift: root.lift
+        property vector3d tintColor: Qt.vector3d(root.tintColor.r,
+            root.tintColor.g, root.tintColor.b)
     }
 
     // Above the shader, below the caller's content (GlassSurface itself is
