@@ -58,7 +58,7 @@ You can decline package installation and install them yourself.
 Simply run these commands in your terminal:
 
 ```bash
-git clone https://github.com/lnxperson/cyan1de
+git clone https://github.com/vxperson/cyan1de
 cd cyan1de
 chmod +x install.sh
 ./install.sh
