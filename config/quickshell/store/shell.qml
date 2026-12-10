@@ -155,7 +155,7 @@ ShellRoot {
             root.loadInstalled();
         if (index === 0 && !root.loading) {
             if (root.query.trim().length > 0) root.runSearch();
-            else if ((root.apps || []).length === 0) root.loadPopular();
+            else root.loadPopular();
         }
         if (searchField) {
             searchField.text = root.query;
