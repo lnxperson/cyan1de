@@ -32,6 +32,13 @@ DEFAULT_SETTINGS = {
     "flatpakRemote": "flathub",
 }
 
+PROTECTED = {
+    "base", "base-devel", "hyprland", "quickshell", "hyprpolkitagent",
+    "hypridle", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
+    "xdg-desktop-portal-hyprland", "networkmanager", "pipewire",
+    "pipewire-pulse", "wireplumber", "bluez", "bluez-utils",
+}
+
 POPULAR_PACMAN = [
     "firefox", "chromium", "code", "steam", "discord", "vlc", "mpv",
     "gimp", "inkscape", "obs-studio", "libreoffice-fresh", "thunderbird",
@@ -409,6 +416,7 @@ def installed_apps():
                 "repo": "AUR" if name in foreign else "local",
                 "installed": True,
                 "installable": True,
+                "protected": name in PROTECTED,
             })
     _, flatpak_apps = flatpak_installed()
     apps.extend(flatpak_apps)
@@ -555,6 +563,10 @@ def install(source, package):
 
 def remove(source, package):
     settings = load_settings()
+    if source in ("pacman", "aur") and package in PROTECTED:
+        emit({"type": "log", "text": package + " is required by the cyan1de desktop."})
+        emit({"type": "done", "ok": False, "code": 1})
+        return
     if source == "pacman":
         stream(["pkexec", "pacman", "-Rns", "--noconfirm", package],
                "Removing " + package + "…")

@@ -1080,10 +1080,14 @@ ShellRoot {
                                                 visible: root.selected !== null && root.selected.installed
                                                 Layout.preferredWidth: 92
                                                 primary: false
-                                                label: root.selected
-                                                    && root.removeConfirm === root.selected.source + "/" + root.selected.id
-                                                    ? "Confirm" : "Remove"
+                                                label: root.selected && root.selected.protected
+                                                    ? "Required"
+                                                    : (root.selected
+                                                        && root.removeConfirm === root.selected.source + "/" + root.selected.id
+                                                        ? "Confirm" : "Remove")
                                                 enabled: !root.actionRunning
+                                                    && root.selected !== null
+                                                    && root.selected.protected !== true
                                                 onClicked: root.requestRemove(root.selected)
                                             }
                                         }
@@ -1139,10 +1143,12 @@ ShellRoot {
 
                                         StoreButton {
                                             Layout.preferredWidth: 88
-                                            label: root.removeConfirm === modelData.source + "/" + modelData.id
-                                                ? "Confirm" : "Remove"
+                                            label: modelData.protected
+                                                ? "Required"
+                                                : (root.removeConfirm === modelData.source + "/" + modelData.id
+                                                    ? "Confirm" : "Remove")
                                             primary: false
-                                            enabled: !root.actionRunning
+                                            enabled: !root.actionRunning && !modelData.protected
                                             onClicked: root.requestRemove(modelData)
                                         }
                                     }
