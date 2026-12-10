@@ -1,0 +1,7 @@
+singleton Theme 1.0 Theme.qml
+NavItem 1.0 NavItem.qml
+SourceBadge 1.0 SourceBadge.qml
+StoreButton 1.0 StoreButton.qml
+SettingToggle 1.0 SettingToggle.qml
+SettingChoice 1.0 SettingChoice.qml
+AppCard 1.0 AppCard.qml

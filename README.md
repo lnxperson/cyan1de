@@ -1,6 +1,6 @@
 # cyan1de
 
-A clean and portable **Hyprland + Quickshell** desktop configuration for Arch-based systems. It ships with floating pill panels, a full graphical settings app, a launcher, emoji picker, notification history, a compact OSD, lockscreen, and sensible default applications.
+A clean and portable **Hyprland + Quickshell** desktop configuration for Arch-based systems. It ships with floating pill panels, a full graphical settings app, a launcher, emoji picker, notification history, a compact OSD, lockscreen, a package store, and sensible default applications.
 
 The shipped defaults use JetBrainsMono Nerd Font, a dark surface palette, and a blue-to-teal window-border gradient. Quickshell surfaces are opaque for crisp text; blur is limited to Hyprland windows and Alacritty.
 
@@ -23,6 +23,7 @@ The shipped defaults use JetBrainsMono Nerd Font, a dark surface palette, and a 
 - Notification banners with hover pause, history, low-battery warnings, and configurable placement
 - Single-line OSD for volume, brightness, keyboard brightness, and night light
 - App launcher with application, file, calculator, and web-search actions
+- Package store for pacman, AUR and Flatpak with Browse, Installed and Settings views
 - Emoji picker with search, clipboard history, and paste
 - Lockscreen with a crash watchdog
 - Graphical settings app that rewrites the managed Hyprland Lua files
@@ -48,6 +49,7 @@ The installer handles packages such as:
 - `ttf-jetbrains-mono-nerd`, `noto-fonts-emoji`
 - `python`, `xdg-utils`, `ripgrep`, `wl-clipboard`
 - `hyprpicker`, `wf-recorder`, `ffmpeg`
+- `flatpak`, `base-devel`, `git` for the package store
 
 You can decline package installation and install them yourself.
 
@@ -230,6 +232,25 @@ Hand-edited files that Settings does not rewrite:
 
 ---
 
+## Store
+
+Open the store with **Super + Shift + P** or the **cyan1de Store** launcher entry.
+
+- **Browse** shows popular packages before you search, then searches pacman,
+  AUR and Flathub together.
+- **Installed** lists GUI packages from pacman/AUR and Flatpak apps. Removal
+  asks for a second click.
+- **Settings** toggles each source, chooses the AUR helper and Flatpak scope,
+  refreshes package databases and adds the Flathub remote.
+
+pacman installs use `pkexec` and the polkit agent. AUR installs use `yay` or
+`paru` in a terminal; without a helper the store falls back to
+`git clone` + `makepkg -si`. Flatpak installs are per-user by default.
+
+![cyan1de Store](demopics/store.png)
+
+*The store over the desktop with the glass panel.*
+
 ## Monitor configuration
 
 The **Monitors** page can arrange displays, set scale and rotation, enable or disable outputs, and configure resolution + refresh rate.
@@ -290,6 +311,7 @@ Alacritty, the terminal-first launcher actions, and the compact OSD make this a 
 | `Super + L` | Lock screen |
 | `Super + comma` | Open settings |
 | `Super + period` | Open emoji picker |
+| `Super + Shift + P` | Open the package store |
 | `Super + Ctrl + P` | Toggle performance mode |
 | `Super + 1` … `Super + 0` | Focus workspace 1–10 |
 | `Super + Shift + 1` … `Shift + 0` | Move window to workspace 1–10 |

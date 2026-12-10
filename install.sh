@@ -114,6 +114,9 @@ PACKAGES=(
     wf-recorder
     ffmpeg
     pipewire-pulse
+    flatpak
+    base-devel
+    git
 )
 
 privileged() {
@@ -252,6 +255,12 @@ install_config() {
     cp -a -- "$SRC/hypr" "$CONFIG_HOME/hypr"
     cp -a -- "$SRC/quickshell" "$CONFIG_HOME/quickshell"
 
+    if [ -d "$SRC/applications" ]; then
+        install -d "$HOME/.local/share/applications"
+        cp -a -- "$SRC/applications/." "$HOME/.local/share/applications/"
+        ok "Installed desktop entries"
+    fi
+
     # cp -a preserves the shipped mode bits, but enforce executability here so
     # every Quickshell helper works even if an archive/transfer dropped +x.
     make_scripts_executable "$CONFIG_HOME/quickshell"
@@ -272,6 +281,7 @@ remove_config() {
 
     warn "This permanently deletes both config directories."
     rm -rf -- "$CONFIG_HOME/hypr" "$CONFIG_HOME/quickshell"
+    rm -f -- "$HOME/.local/share/applications/cyan1de-store.desktop"
     ok "Removed cyan1de config directories."
 }
 

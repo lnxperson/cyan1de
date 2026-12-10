@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=cyan1de Store
+GenericName=Package Store
+Comment=Install apps from pacman, AUR and Flatpak
+Exec=/bin/sh -c "exec \\$HOME/.config/quickshell/store/toggle.sh"
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;Settings;
+Keywords=store;packages;pacman;aur;flatpak;install;
+StartupNotify=false

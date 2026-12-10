@@ -44,6 +44,7 @@ hl.bind(mainMod .. " + J",     hl.dsp.layout("togglesplit"), { description = "To
 hl.bind(mainMod .. " + W",     hl.dsp.exec_cmd(browser), { description = "Open browser" })
 hl.bind(mainMod .. " + L",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/lockscreen/lock.sh"), { description = "Lock screen" })     -- Lock screen
 hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/settings/toggle.sh"), { description = "Desktop settings" })       -- Desktop settings
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/store/toggle.sh"), { description = "Open the store" })       -- Package store
 hl.bind(mainMod .. " + period", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/emoji/toggle.sh"), { description = "Emoji picker" })             -- Emoji picker
 hl.bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/performance/toggle.sh"), { locked = true, description = "Toggle performance mode" }) -- Performance mode
 
