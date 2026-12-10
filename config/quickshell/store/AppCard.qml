@@ -4,6 +4,7 @@ Item {
     id: root
 
     property var app: null
+    property bool installed: false
     property bool selected: false
     signal clicked()
 
@@ -34,7 +35,7 @@ Item {
             }
 
             Text {
-                visible: root.app && root.app.installed
+                visible: root.installed
                 text: "installed"
                 font.family: Theme.mono
                 font.pixelSize: 8

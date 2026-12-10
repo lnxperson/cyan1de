@@ -188,6 +188,7 @@ ShellRoot {
     function loadPopular() {
         root.loading = true;
         root.searching = false;
+        root.apps = [];
         popularProc.running = false;
         popularProc.running = true;
     }
@@ -221,6 +222,7 @@ ShellRoot {
         }
         root.loading = true;
         root.searching = true;
+        root.apps = [];
         root.searchSent = term;
         searchProc.running = false;
         searchProc.command = [root.python, root.backendPath, "search", term];
@@ -274,6 +276,16 @@ ShellRoot {
             return;
         if (root.page === 0)
             searchTimer.restart();
+    }
+
+    function isInstalled(app) {
+        if (!app) return false;
+        const list = root.installed || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].source === app.source && list[i].id === app.id)
+                return true;
+        }
+        return false;
     }
 
     function selectApp(app) {
@@ -924,6 +936,7 @@ ShellRoot {
                                             width: grid.cellWidth - 12
                                             height: grid.cellHeight - 12
                                             app: modelData
+                                            installed: root.isInstalled(modelData)
                                             selected: root.selected !== null
                                                 && root.selected.source === modelData.source
                                                 && root.selected.id === modelData.id
@@ -998,7 +1011,7 @@ ShellRoot {
                                                 source: root.selected ? root.selected.source : ""
                                             }
                                             Text {
-                                                visible: root.selected && root.selected.installed
+                                                visible: root.isInstalled(root.selected)
                                                 text: "installed"
                                                 font.family: Theme.mono
                                                 font.pixelSize: 8
@@ -1077,7 +1090,7 @@ ShellRoot {
                                             }
 
                                             StoreButton {
-                                                visible: root.selected !== null && root.selected.installed
+                                                visible: root.selected !== null && root.isInstalled(root.selected)
                                                 Layout.preferredWidth: 92
                                                 primary: false
                                                 label: root.selected && root.selected.protected
