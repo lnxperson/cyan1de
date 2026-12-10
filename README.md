@@ -2,7 +2,7 @@
 
 A clean and portable **Hyprland + Quickshell** desktop configuration for Arch-based systems. It ships with floating pill panels, a full graphical settings app, a launcher, emoji picker, notification history, a compact OSD, lockscreen, a package store, and sensible default applications.
 
-The shipped defaults use JetBrainsMono Nerd Font, a dark surface palette, and a blue-to-teal window-border gradient. Quickshell surfaces are opaque for crisp text; blur is limited to Hyprland windows and Alacritty.
+The shipped defaults use JetBrainsMono Nerd Font, a dark surface palette, and a blue-to-teal window-border gradient. Quickshell can draw its own liquid glass for the bar, launcher, settings and store, or fall back to solid surfaces when the effect is off.
 
 ![cyan1de desktop with the default applications](demopics/default_apps.png)
 
@@ -27,7 +27,7 @@ The shipped defaults use JetBrainsMono Nerd Font, a dark surface palette, and a 
 - Emoji picker with search, clipboard history, and paste
 - Lockscreen with a crash watchdog
 - Graphical settings app that rewrites the managed Hyprland Lua files
-- No Quickshell blur layers; Hyprland blur and Alacritty blur remain configurable
+- Quickshell liquid glass for the bar, launcher, settings and store, with a solid fallback; Hyprland and Alacritty blur remain configurable
 
 ---
 
