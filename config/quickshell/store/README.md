@@ -20,9 +20,9 @@ Open it with `Super + Shift + P`, the **cyan1de Store** launcher entry, or:
 ## Install paths
 
 - **pacman** — asks for the password inside the store and runs `sudo -S pacman`.
-- **AUR** — uses `yay` or `paru` in a terminal. Without a helper, the store
-  falls back to `git clone` + `makepkg -si` in a terminal. `base-devel` and
-  `git` are required for the fallback.
+- **AUR** — uses `yay` or `paru` inside the store. Without a helper, the store
+  falls back to `git clone` + `makepkg -si` in place. `base-devel` and `git`
+  are required for the fallback.
 - **Flatpak** — per-user Flathub installs by default; system scope asks for the
   password inside the store. The Flathub remote is added on first install.
 

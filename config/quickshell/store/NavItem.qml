@@ -13,21 +13,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.controlRadius
-        color: root.active
-            ? Theme.active
-            : (hover.containsMouse ? Theme.hover : "transparent")
+        color: hover.containsMouse ? Theme.hover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.motionFast } }
-    }
-
-    Rectangle {
-        visible: root.active
-        width: 3
-        height: 18
-        radius: 2
-        color: Theme.accent
-        anchors.left: parent.left
-        anchors.leftMargin: 1
-        anchors.verticalCenter: parent.verticalCenter
     }
 
     Row {

@@ -244,8 +244,9 @@ Open the store with **Super + Shift + P** or the **cyan1de Store** launcher entr
   refreshes package databases and adds the Flathub remote.
 
 pacman installs ask for the password inside the store and run `sudo`. AUR
-installs use `yay` or `paru` in a terminal; without a helper the store falls
-back to `git clone` + `makepkg -si`. Flatpak installs are per-user by default.
+installs run inside the store with `yay` or `paru`; without a helper the
+store falls back to `git clone` + `makepkg -si`. Flatpak installs are per-user
+by default.
 
 ![cyan1de Store](demopics/store.png)
 

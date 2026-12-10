@@ -14,6 +14,9 @@ ShellRoot {
     readonly property string python: "python3"
     readonly property string backendPath: decodeURIComponent(
         Qt.resolvedUrl("backend/store.py").toString().replace("file://", ""))
+    readonly property string askpassPath: decodeURIComponent(
+        Qt.resolvedUrl("askpass.sh").toString().replace("file://", ""))
+    readonly property string askpassFile: "/tmp/cyan1de-store-askpass"
 
     readonly property int baseWidth: 1220
     readonly property int baseHeight: 780
@@ -23,6 +26,11 @@ ShellRoot {
     property bool closing: false
     property real reveal: 0
     property int page: 0
+    property int previousPage: 0
+    property bool swappingPages: false
+    property bool navHighlightAnimate: false
+    property rect navHighlightRect: Qt.rect(0, 0, 0, 0)
+    property bool authViaAskpass: false
     property string query: ""
     property string inputText: ""
     property string filter: "all"
@@ -43,8 +51,6 @@ ShellRoot {
     property string removeConfirm: ""
     property string searchSent: ""
     property string pendingSelect: ""
-    property bool hiddenForAction: false
-    property int hiddenPage: 0
     property string actionSource: ""
     property bool authOpen: false
     property string authPassword: ""
@@ -53,9 +59,6 @@ ShellRoot {
     property string authKind: ""
     property string authTarget: ""
     property string authSource: ""
-    property int reopenPage: 0
-    property string reopenStatus: ""
-    property bool reopenError: false
 
     readonly property var navItems: [
         { icon: "󰀻", label: "Browse", page: 0 },
@@ -97,6 +100,21 @@ ShellRoot {
             easing.type: Easing.OutCubic
         }
     }
+
+    function syncNavHighlight() {
+        const item = navRepeater.itemAt(root.page);
+        if (!item) {
+            root.navHighlightRect = Qt.rect(0, 0, 0, 0);
+            return;
+        }
+        const pos = item.mapToItem(navColumn, 0, 0);
+        root.navHighlightRect = Qt.rect(0, pos.y, navColumn.width, item.height);
+        if (!root.navHighlightAnimate) {
+            Qt.callLater(function () { root.navHighlightAnimate = true; });
+        }
+    }
+
+    Component.onCompleted: Qt.callLater(root.syncNavHighlight)
 
     // ---------------------------------------------------------------------
     // Data
@@ -155,11 +173,29 @@ ShellRoot {
     }
 
     function switchPage(index) {
-        root.page = index;
+        if (index < 0 || index >= root.navItems.length)
+            return;
+        const samePage = index === root.page;
+        if (!samePage) {
+            root.previousPage = root.page;
+            root.page = index;
+            root.swappingPages = true;
+            pageSwapTimer.restart();
+            Qt.callLater(root.syncNavHighlight);
+        }
         root.selected = null;
         root.logText = "";
         root.status = "";
         root.removeConfirm = "";
+        if (samePage && root.apps.length > 0) {
+            if (searchField) {
+                searchField.text = root.query;
+                root.inputText = root.query;
+                if (index !== 2)
+                    searchField.forceActiveFocus();
+            }
+            return;
+        }
         if (index === 1 && (root.installed || []).length === 0)
             root.loadInstalled();
         if (index === 0 && !root.loading) {
@@ -316,7 +352,7 @@ ShellRoot {
 
     function needsPassword(app) {
         if (!app) return false;
-        if (app.source === "pacman") return true;
+        if (app.source === "pacman" || app.source === "aur") return true;
         return app.source === "flatpak" && root.storeSettings.flatpakScope === "system";
     }
 
@@ -334,6 +370,8 @@ ShellRoot {
             return ["sudo", "-S", "-p", "", "flatpak", "install", "--system",
                 "--noninteractive", "-y", remote, app.id];
         }
+        if (app.source === "aur")
+            return [];
         return [];
     }
 
@@ -345,10 +383,19 @@ ShellRoot {
             ? "Refresh package databases"
             : (kind === "remove" ? "Remove " : "Install ") + app.name;
         root.authCommand = root.sudoCommand(kind, app);
+        root.authViaAskpass = app.source === "aur";
         root.authPassword = "";
         if (authField) authField.text = "";
         root.authOpen = true;
         Qt.callLater(function () { if (authField) authField.forceActiveFocus(); });
+    }
+
+    function cancelAuth() {
+        root.authOpen = false;
+        root.authPassword = "";
+        root.authViaAskpass = false;
+        root.actionRunning = false;
+        if (authField) authField.text = "";
     }
 
     function submitAuth() {
@@ -362,17 +409,33 @@ ShellRoot {
         root.logText = "";
         root.status = "Authenticating…";
         root.statusError = false;
+        if (root.authViaAskpass) {
+            askpassWriteProc.running = false;
+            askpassWriteProc.command = [
+                "bash", "-c",
+                "umask 077; mkdir -p \"$(dirname \"$1\")\"; IFS= read -r pw; printf '%s\\n' \"$pw\" > \"$1\"",
+                "store-askpass", root.askpassFile
+            ];
+            askpassWriteProc.running = true;
+            return;
+        }
         sudoProc.running = false;
         sudoProc.command = root.authCommand;
         sudoProc.stdinEnabled = true;
         sudoProc.running = true;
     }
 
-    function hideForExternalAction() {
-        if (!root.shown) return;
-        root.hiddenForAction = true;
-        root.hiddenPage = root.page;
-        root.close();
+    function startAurAction() {
+        root.actionRunning = true;
+        root.status = "Working…";
+        actionProc.running = false;
+        actionProc.environment = {
+            SUDO_ASKPASS: root.askpassPath,
+            SUDO_ASKPASS_REQUIRE: "force"
+        };
+        actionProc.command = [root.python, root.backendPath,
+            root.actionKind, root.actionSource, root.actionId];
+        actionProc.running = true;
     }
 
     function startAction(kind, app) {
@@ -390,9 +453,8 @@ ShellRoot {
             return;
         }
         root.actionRunning = true;
-        if (app.source === "aur")
-            root.hideForExternalAction();
         actionProc.running = false;
+        actionProc.environment = {};
         actionProc.command = [root.python, root.backendPath, kind, app.source, app.id];
         actionProc.running = true;
     }
@@ -412,6 +474,7 @@ ShellRoot {
         }
         root.actionRunning = true;
         actionProc.running = false;
+        actionProc.environment = {};
         actionProc.command = [root.python, root.backendPath, "refresh", source];
         actionProc.running = true;
     }
@@ -463,6 +526,9 @@ ShellRoot {
         if (!root.actionRunning)
             return;
         root.actionRunning = false;
+        if (root.actionSource === "aur")
+            askpassCleanupProc.running = true;
+        root.authViaAskpass = false;
         const kind = root.actionKind;
         const target = root.actionId;
         let message = "";
@@ -479,14 +545,6 @@ ShellRoot {
             if (ok && root.selected && root.selected.id === target) {
                 root.selected = Object.assign({}, root.selected, { installed: false });
             }
-        }
-        if (root.hiddenForAction) {
-            root.hiddenForAction = false;
-            root.reopenPage = root.hiddenPage;
-            root.reopenStatus = message;
-            root.reopenError = failed;
-            reopenTimer.restart();
-            return;
         }
         root.status = message;
         root.statusError = failed;
@@ -568,14 +626,9 @@ ShellRoot {
     }
 
     Timer {
-        id: reopenTimer
-        interval: 320
-        onTriggered: {
-            root.open();
-            root.switchPage(root.reopenPage);
-            root.status = root.reopenStatus;
-            root.statusError = root.reopenError;
-        }
+        id: pageSwapTimer
+        interval: Theme.motionBase + 40
+        onTriggered: root.swappingPages = false
     }
 
     Process {
@@ -603,8 +656,32 @@ ShellRoot {
     }
 
     Process {
+        id: askpassWriteProc
+        command: []
+        stdinEnabled: true
+        onStarted: {
+            askpassWriteProc.write(root.authPassword + "\n");
+            root.authPassword = "";
+        }
+        onExited: function (code) {
+            if (code !== 0) {
+                root.addLog("Could not prepare authentication.");
+                root.finishAction(false);
+                return;
+            }
+            root.startAurAction();
+        }
+    }
+
+    Process {
+        id: askpassCleanupProc
+        command: ["rm", "-f", root.askpassFile]
+    }
+
+    Process {
         id: actionProc
         command: []
+        environment: ({})
         stdout: SplitParser { onRead: function (line) { root.onActionLine(line) } }
         stderr: SplitParser { onRead: function (line) { root.onActionLine(line) } }
         onExited: function (code) { root.finishAction(code === 0) }
@@ -744,7 +821,8 @@ ShellRoot {
                 sequence: "Escape"
                 enabled: root.shown
                 onActivated: {
-                    if (root.selected) root.selected = null;
+                    if (root.authOpen) root.cancelAuth();
+                    else if (root.selected) root.selected = null;
                     else root.close();
                 }
             }
@@ -760,6 +838,43 @@ ShellRoot {
                 Item {
                     Layout.preferredWidth: root.sideWidth
                     Layout.fillHeight: true
+
+                    Rectangle {
+                        id: navHighlight
+                        y: navColumn.y + root.navHighlightRect.y
+                        width: navColumn.width
+                        height: root.navHighlightRect.height
+                        radius: Theme.controlRadius
+                        color: Theme.active
+                        visible: root.navHighlightRect.height > 0
+                        z: -1
+
+                        Behavior on y {
+                            enabled: root.navHighlightAnimate
+                            NumberAnimation {
+                                duration: Theme.motionBase
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on height {
+                            enabled: root.navHighlightAnimate
+                            NumberAnimation {
+                                duration: Theme.motionBase
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Rectangle {
+                            width: 3
+                            height: 18
+                            radius: 2
+                            color: Theme.accent
+                            anchors.left: parent.left
+                            anchors.leftMargin: 1
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
 
                     Column {
                         id: navColumn
@@ -808,6 +923,7 @@ ShellRoot {
                         }
 
                         Repeater {
+                            id: navRepeater
                             model: root.navItems
                             delegate: NavItem {
                                 width: navColumn.width
@@ -1004,7 +1120,26 @@ ShellRoot {
                             RowLayout {
                                 anchors.fill: parent
                                 visible: root.page === 0
+                                    || (root.swappingPages && root.previousPage === 0)
+                                enabled: root.page === 0
+                                opacity: root.page === 0 ? 1 : 0
+                                x: root.page === 0 ? 0 : 10
+                                z: root.page === 0 ? 1 : 0
                                 spacing: 14
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Behavior on x {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
 
                                 Item {
                                     Layout.fillWidth: true
@@ -1210,9 +1345,28 @@ ShellRoot {
                                 id: installedList
                                 anchors.fill: parent
                                 visible: root.page === 1
+                                    || (root.swappingPages && root.previousPage === 1)
+                                enabled: root.page === 1
+                                opacity: root.page === 1 ? 1 : 0
+                                x: root.page === 1 ? 0 : 10
+                                z: root.page === 1 ? 1 : 0
                                 clip: true
                                 spacing: 6
                                 model: root.visibleInstalled
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Behavior on x {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
 
                                 delegate: Rectangle {
                                     width: installedList.width
@@ -1287,9 +1441,28 @@ ShellRoot {
                             Flickable {
                                 anchors.fill: parent
                                 visible: root.page === 2
+                                    || (root.swappingPages && root.previousPage === 2)
+                                enabled: root.page === 2
+                                opacity: root.page === 2 ? 1 : 0
+                                x: root.page === 2 ? 0 : 10
+                                z: root.page === 2 ? 1 : 0
                                 clip: true
                                 contentWidth: width
                                 contentHeight: settingsColumn.height + 24
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Behavior on x {
+                                    NumberAnimation {
+                                        duration: Theme.motionFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
 
                                 ColumnLayout {
                                     id: settingsColumn
@@ -1322,7 +1495,7 @@ ShellRoot {
                                     SettingToggle {
                                         Layout.fillWidth: true
                                         label: "AUR"
-                                        description: "Search the Arch User Repository. Installs use yay or paru in a terminal."
+                                        description: "Search the Arch User Repository. Installs run here with yay, paru or makepkg."
                                         checked: root.storeSettings.sources.aur !== false
                                         onToggled: function (value) { root.setSource("aur", value); }
                                     }
@@ -1350,7 +1523,7 @@ ShellRoot {
                                         description: root.canAur
                                             ? (root.tools.aurHelper
                                                 ? "Detected: " + root.tools.aurHelper
-                                                : "No helper; using git + makepkg in a terminal.")
+                                                : "No helper; using git + makepkg inside the store.")
                                             : "Install yay, paru or base-devel + git to use AUR."
                                         options: [
                                             { value: "auto", label: "Auto" },
@@ -1505,17 +1678,11 @@ ShellRoot {
                             }
                             onTextChanged: root.authPassword = text
                             onAccepted: root.submitAuth()
-                            Keys.onEscapePressed: {
-                                root.authOpen = false;
-                                root.authPassword = "";
-                                root.actionRunning = false;
-                                text = "";
-                            }
                         }
 
                         Text {
                             Layout.fillWidth: true
-                            text: "Your password is passed to sudo over standard input."
+                            text: "Your password is used only for this action."
                             wrapMode: Text.WordWrap
                             font.family: Theme.mono
                             font.pixelSize: 8
@@ -1534,12 +1701,7 @@ ShellRoot {
                                 label: "Cancel"
                                 primary: false
                                 Layout.preferredWidth: 84
-                                onClicked: {
-                                    root.authOpen = false;
-                                    root.authPassword = "";
-                                    root.actionRunning = false;
-                                    if (authField) authField.text = "";
-                                }
+                                onClicked: root.cancelAuth()
                             }
 
                             StoreButton {

@@ -12,10 +12,10 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -602,62 +602,50 @@ def search(query):
     return {"apps": apps[:90], "errors": errors}
 
 
-def stream(command, intro):
+def run_stream(command, intro, cwd=None):
     emit({"type": "log", "text": intro})
     try:
         process = subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1, env=dict(os.environ, LC_ALL="C"),
         )
     except FileNotFoundError:
         emit({"type": "log", "text": "Command not found: " + command[0]})
-        emit({"type": "done", "ok": False, "code": 127})
-        return
+        return 127
     for line in process.stdout:
         emit({"type": "log", "text": line.rstrip()})
-    code = process.wait()
+    return process.wait()
+
+
+def stream(command, intro, cwd=None):
+    code = run_stream(command, intro, cwd)
     emit({"type": "done", "ok": code == 0, "code": code})
+    return code
 
 
-def terminal_makepkg(package):
-    terminal = next((term for term in ("alacritty", "kitty", "foot") if shutil.which(term)), "")
-    if not terminal:
-        emit({"type": "log", "text": "No terminal found for makepkg."})
-        emit({"type": "done", "ok": False, "code": 127})
-        return
-    safe = shlex.quote(package)
-    script = (
-        "tmp=$(mktemp -d)\n"
-        "git clone --depth 1 https://aur.archlinux.org/" + safe + ".git \"$tmp/" + safe + "\"\n"
-        "cd \"$tmp/" + safe + "\" || exit 1\n"
-        "makepkg -si --noconfirm\n"
-        "status=$?\n"
-        "cd /\n"
-        "rm -rf \"$tmp\"\n"
-        "echo\n"
-        "read -n1 -r -p 'Press any key to close'\n"
-        "exit $status"
-    )
-    emit({"type": "log", "text": "No AUR helper; building with git + makepkg in a terminal."})
-    process = subprocess.Popen([terminal, "-e", "bash", "-lc", script])
-    code = process.wait()
-    emit({"type": "done", "ok": code == 0, "code": code})
+def aur_install_command(helper, package):
+    return [
+        helper, "-S", "--needed", "--noconfirm", "--sudoloop",
+        "--answerclean", "None", "--answerdiff", "None",
+        "--answeredit", "None", "--answerupgrade", "None", package,
+    ]
 
 
-def terminal_aur(helper, action, package):
-    terminal = next((term for term in ("alacritty", "kitty", "foot") if shutil.which(term)), "")
-    if not terminal:
-        emit({"type": "log", "text": "No terminal found for the AUR helper."})
-        emit({"type": "done", "ok": False, "code": 127})
-        return
-    if action == "install":
-        command = f"{shlex.quote(helper)} -S --needed --noconfirm {shlex.quote(package)}"
-    else:
-        command = f"{shlex.quote(helper)} -Rns --noconfirm {shlex.quote(package)}"
-    script = command + "; status=$?; echo; read -n1 -r -p 'Press any key to close'; exit $status"
-    emit({"type": "log", "text": "Opening a terminal for the AUR helper."})
-    process = subprocess.Popen([terminal, "-e", "bash", "-lc", script])
-    code = process.wait()
+def install_makepkg(package):
+    tmp = tempfile.mkdtemp(prefix="cyan1de-store-aur-")
+    dest = os.path.join(tmp, package)
+    code = 1
+    try:
+        code = run_stream(
+            ["git", "clone", "--depth", "1",
+             "https://aur.archlinux.org/" + package + ".git", dest],
+            "Cloning " + package + " from the AUR…")
+        if code == 0:
+            code = run_stream(
+                ["makepkg", "-si", "--noconfirm"],
+                "Building and installing " + package + "…", cwd=dest)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     emit({"type": "done", "ok": code == 0, "code": code})
 
 
@@ -668,14 +656,15 @@ def install(source, package):
                "Installing " + package + " from the official repositories…")
     elif source == "aur":
         mode = aur_mode()
-        if mode == "makepkg":
-            terminal_makepkg(package)
-            return
         if not mode:
             emit({"type": "log", "text": "No AUR helper or makepkg setup found."})
             emit({"type": "done", "ok": False, "code": 127})
             return
-        terminal_aur(mode, "install", package)
+        if mode == "makepkg":
+            install_makepkg(package)
+            return
+        stream(aur_install_command(mode, package),
+               "Installing " + package + " from the AUR…")
     elif source == "flatpak":
         if not shutil.which("flatpak"):
             emit({"type": "log", "text": "Flatpak is not installed. Install the flatpak package first."})
@@ -702,16 +691,8 @@ def remove(source, package):
         stream(["pkexec", "pacman", "-Rns", "--noconfirm", package],
                "Removing " + package + "…")
     elif source == "aur":
-        mode = aur_mode()
-        if mode == "makepkg":
-            stream(["pkexec", "pacman", "-Rns", "--noconfirm", package],
-                   "Removing " + package + "…")
-            return
-        if not mode:
-            emit({"type": "log", "text": "No AUR helper or makepkg setup found."})
-            emit({"type": "done", "ok": False, "code": 127})
-            return
-        terminal_aur(mode, "remove", package)
+        stream(["sudo", "-A", "pacman", "-Rns", "--noconfirm", package],
+               "Removing " + package + "…")
     elif source == "flatpak":
         if not shutil.which("flatpak"):
             emit({"type": "done", "ok": False, "code": 127})
