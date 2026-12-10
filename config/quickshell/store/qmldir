@@ -5,3 +5,4 @@ StoreButton 1.0 StoreButton.qml
 SettingToggle 1.0 SettingToggle.qml
 SettingChoice 1.0 SettingChoice.qml
 AppCard 1.0 AppCard.qml
+AppIcon 1.0 AppIcon.qml

@@ -876,6 +876,22 @@ ShellRoot {
                             }
                         }
                     }
+
+                    LauncherToolButton {
+                        icon: "󰏗"
+                        onClicked: {
+                            root.close();
+                            Quickshell.execDetached([root.home + "/.config/quickshell/store/toggle.sh"]);
+                        }
+                    }
+
+                    LauncherToolButton {
+                        icon: "󰒓"
+                        onClicked: {
+                            root.close();
+                            Quickshell.execDetached([root.home + "/.config/quickshell/settings/toggle.sh"]);
+                        }
+                    }
                 }
 
                 Rectangle {

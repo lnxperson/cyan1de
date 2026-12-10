@@ -243,9 +243,9 @@ Open the store with **Super + Shift + P** or the **cyan1de Store** launcher entr
 - **Settings** toggles each source, chooses the AUR helper and Flatpak scope,
   refreshes package databases and adds the Flathub remote.
 
-pacman installs use `pkexec` and the polkit agent. AUR installs use `yay` or
-`paru` in a terminal; without a helper the store falls back to
-`git clone` + `makepkg -si`. Flatpak installs are per-user by default.
+pacman installs ask for the password inside the store and run `sudo`. AUR
+installs use `yay` or `paru` in a terminal; without a helper the store falls
+back to `git clone` + `makepkg -si`. Flatpak installs are per-user by default.
 
 ![cyan1de Store](demopics/store.png)
 

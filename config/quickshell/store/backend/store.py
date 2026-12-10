@@ -19,6 +19,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HOME = os.path.expanduser("~")
 SETTINGS_PATH = os.path.join(HOME, ".config/quickshell/store/settings.json")
@@ -37,6 +38,35 @@ PROTECTED = {
     "hypridle", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
     "xdg-desktop-portal-hyprland", "networkmanager", "pipewire",
     "pipewire-pulse", "wireplumber", "bluez", "bluez-utils",
+}
+
+PRETTY_WORDS = {
+    "libreoffice": "LibreOffice", "nextcloud": "Nextcloud",
+    "keepassxc": "KeePassXC", "qbittorrent": "qBittorrent",
+    "openshot": "OpenShot", "kdenlive": "Kdenlive", "obs": "OBS",
+    "vscode": "VSCode", "gnome": "GNOME", "kde": "KDE", "gtk": "GTK",
+    "qt": "Qt", "qt5": "Qt5", "qt6": "Qt6", "vlc": "VLC", "mpv": "mpv",
+    "gimp": "GIMP", "ffmpeg": "FFmpeg", "nvidia": "NVIDIA", "amd": "AMD",
+    "intel": "Intel", "llvm": "LLVM", "sql": "SQL", "ssh": "SSH",
+    "vpn": "VPN", "pdf": "PDF", "iso": "ISO", "usb": "USB",
+    "api": "API", "ide": "IDE", "gui": "GUI", "cli": "CLI", "sdk": "SDK",
+    "gpu": "GPU", "cpu": "CPU", "dvd": "DVD", "mp3": "MP3", "flac": "FLAC",
+}
+
+ICON_ALIASES = {
+    "code": "vscode",
+    "visual-studio-code": "vscode",
+    "visual-studio-code-bin": "vscode",
+    "google-chrome": "google-chrome",
+    "brave-bin": "brave-browser",
+    "brave": "brave-browser",
+    "obs-studio": "obs",
+    "libreoffice-fresh": "libreoffice",
+    "libreoffice-still": "libreoffice",
+    "heroic-games-launcher-bin": "heroic-games-launcher",
+    "zen-browser-bin": "zen-browser",
+    "qbittorrent": "qbittorrent",
+    "keepassxc": "keepassxc",
 }
 
 POPULAR_PACMAN = [
@@ -133,6 +163,85 @@ def save_settings(payload):
     return settings
 
 
+def base_package(name):
+    base = str(name or "")
+    for suffix in ("-appimage", "-app", "-desktop", "-launcher", "-debug",
+                   "-bin", "-git", "-svn", "-hg"):
+        if base.endswith(suffix):
+            base = base[:-len(suffix)]
+            break
+    return base
+
+
+def pretty_name(name):
+    base = base_package(name)
+    words = [word for word in re.split(r"[-_.]+", base) if word]
+    pretty = []
+    for word in words:
+        low = word.lower()
+        if low in PRETTY_WORDS:
+            pretty.append(PRETTY_WORDS[low])
+        elif re.fullmatch(r"\d+", word):
+            pretty.append(word)
+        else:
+            pretty.append(word[:1].upper() + word[1:].lower())
+    return " ".join(pretty) or str(name)
+
+
+def guess_icon(name):
+    base = base_package(name)
+    return ICON_ALIASES.get(str(name), ICON_ALIASES.get(base, base))
+
+
+def read_desktop(path):
+    name = ""
+    icon = ""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                if line.startswith("Name=") and not name:
+                    name = line[5:].strip()
+                elif line.startswith("Icon=") and not icon:
+                    icon = line[5:].strip()
+                if name and icon:
+                    break
+    except Exception:
+        pass
+    return name, icon
+
+
+def desktop_metadata():
+    names = {}
+    icons = {}
+    app_packages = set()
+    result = run(["pacman", "-Ql"], timeout=60)
+    if result and result.returncode == 0:
+        for line in result.stdout.splitlines():
+            fields = line.split(None, 1)
+            if len(fields) != 2:
+                continue
+            package, path = fields
+            if not path.startswith("/usr/share/applications/") or not path.endswith(".desktop"):
+                continue
+            app_packages.add(package)
+            if package in names:
+                continue
+            name, icon = read_desktop(path)
+            if name:
+                names[package] = name
+            if icon:
+                icons[package] = icon
+    return names, icons, app_packages
+
+
+def display_name(package, names):
+    return names.get(package) or pretty_name(package)
+
+
+def display_icon(package, icons):
+    return icons.get(package) or guess_icon(package)
+
+
 def detect_aur_helper(preferred="auto"):
     if preferred in ("yay", "paru") and shutil.which(preferred):
         return preferred
@@ -166,6 +275,7 @@ def pacman_search(query):
     if not result or result.returncode != 0:
         return []
     installed, _ = pacman_sets()
+    desktop_names, desktop_icons, _ = desktop_metadata()
     apps = []
     current = None
     for line in result.stdout.splitlines():
@@ -175,10 +285,11 @@ def pacman_search(query):
             current = {
                 "source": "pacman",
                 "id": name,
-                "name": name,
+                "name": display_name(name, desktop_names),
                 "description": "",
                 "version": version,
                 "repo": repo,
+                "icon": display_icon(name, desktop_icons),
                 "installed": name in installed,
                 "installable": True,
             }
@@ -208,6 +319,7 @@ def pacman_info_many(names, installed=None):
         text = result.stdout
     if installed is None:
         installed, _ = pacman_sets()
+    desktop_names, desktop_icons, _ = desktop_metadata()
     apps = []
     for block in text.strip().split("\n\n"):
         fields = {}
@@ -225,11 +337,12 @@ def pacman_info_many(names, installed=None):
         apps.append({
             "source": "pacman",
             "id": name,
-            "name": name,
+            "name": display_name(name, desktop_names),
             "description": clean(fields.get("Description", "")),
             "version": fields.get("Version", ""),
             "repo": fields.get("Repository", ""),
             "size": fields.get("Installed Size", ""),
+            "icon": display_icon(name, desktop_icons),
             "installed": name in installed,
             "installable": True,
         })
@@ -280,12 +393,15 @@ def aur_mode():
     return ""
 
 
-def aur_app(item, installed_foreign, mode=""):
+def aur_app(item, installed_foreign, mode="", desktop_names=None, desktop_icons=None):
     name = item.get("Name", "")
+    desktop_names = desktop_names or {}
+    desktop_icons = desktop_icons or {}
     return {
         "source": "aur",
         "id": name,
-        "name": name,
+        "name": display_name(name, desktop_names),
+        "icon": display_icon(name, desktop_icons),
         "description": clean(item.get("Description", "")),
         "version": item.get("Version", ""),
         "repo": "AUR",
@@ -299,14 +415,36 @@ def aur_app(item, installed_foreign, mode=""):
 
 def aur_search(query):
     installed, foreign = pacman_sets()
+    names, icons, _ = desktop_metadata()
     mode = aur_mode()
-    return [aur_app(item, foreign, mode) for item in aur_rpc(query)[:30]]
+    return [aur_app(item, foreign, mode, names, icons) for item in aur_rpc(query)[:30]]
 
 
 def popular_aur():
     installed, foreign = pacman_sets()
+    names, icons, _ = desktop_metadata()
     mode = aur_mode()
-    return [aur_app(item, foreign, mode) for item in aur_info(POPULAR_AUR)]
+    return [aur_app(item, foreign, mode, names, icons) for item in aur_info(POPULAR_AUR)]
+
+
+FLATHUB_ICONS = {}
+
+
+def flathub_icon(app_id):
+    if app_id in FLATHUB_ICONS:
+        return FLATHUB_ICONS[app_id]
+    icon = ""
+    try:
+        request = urllib.request.Request(
+            "https://flathub.org/api/v2/appstream/" + urllib.parse.quote(app_id),
+            headers={"User-Agent": USER_AGENT},
+        )
+        with urllib.request.urlopen(request, timeout=12) as response:
+            icon = json.load(response).get("icon", "") or ""
+    except Exception:
+        pass
+    FLATHUB_ICONS[app_id] = icon
+    return icon
 
 
 def flatpak_installed():
@@ -329,6 +467,7 @@ def flatpak_installed():
                 "description": "",
                 "version": fields[2].strip() if len(fields) > 2 else "",
                 "repo": fields[3].strip() if len(fields) > 3 else "flatpak",
+                "icon": flathub_icon(app_id),
                 "installed": True,
                 "installable": True,
             })
@@ -359,6 +498,7 @@ def flathub_search(query):
             "description": clean(hit.get("summary", "")),
             "version": "",
             "repo": "Flathub",
+            "icon": hit.get("icon", ""),
             "installs": hit.get("installs_last_month", 0),
             "installed": app_id in ids,
             "installable": bool(shutil.which("flatpak")),
@@ -368,6 +508,9 @@ def flathub_search(query):
 
 def popular_flatpak():
     ids, _ = flatpak_installed()
+    app_ids = [item[0] for item in POPULAR_FLATPAK]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        icons = dict(zip(app_ids, pool.map(flathub_icon, app_ids)))
     return [{
         "source": "flatpak",
         "id": app_id,
@@ -375,28 +518,15 @@ def popular_flatpak():
         "description": description,
         "version": "",
         "repo": "Flathub",
+        "icon": icons.get(app_id, ""),
         "installed": app_id in ids,
         "installable": bool(shutil.which("flatpak")),
     } for app_id, name, description in POPULAR_FLATPAK]
 
 
-def app_packages():
-    packages = set()
-    result = run(["pacman", "-Ql"], timeout=60)
-    if result and result.returncode == 0:
-        for line in result.stdout.splitlines():
-            fields = line.split(None, 1)
-            if len(fields) != 2:
-                continue
-            package, path = fields
-            if path.startswith("/usr/share/applications/") and path.endswith(".desktop"):
-                packages.add(package)
-    return packages
-
-
 def installed_apps():
     installed, foreign = pacman_sets()
-    gui_packages = app_packages()
+    names, icons, gui_packages = desktop_metadata()
     result = run(["pacman", "-Qe"])
     apps = []
     if result and result.returncode == 0:
@@ -410,10 +540,11 @@ def installed_apps():
             apps.append({
                 "source": "aur" if name in foreign else "pacman",
                 "id": name,
-                "name": name,
+                "name": display_name(name, names),
                 "description": "Installed package",
                 "version": fields[1] if len(fields) > 1 else "",
                 "repo": "AUR" if name in foreign else "local",
+                "icon": display_icon(name, icons),
                 "installed": True,
                 "installable": True,
                 "protected": name in PROTECTED,

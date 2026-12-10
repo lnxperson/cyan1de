@@ -5,6 +5,7 @@ Item {
 
     property var app: null
     property bool installed: false
+    property string iconSource: ""
     property bool selected: false
     signal clicked()
 
@@ -21,83 +22,98 @@ Item {
         Behavior on color { ColorAnimation { duration: 120 } }
     }
 
-    Column {
+    Item {
         anchors.fill: parent
         anchors.margins: 12
-        spacing: 4
 
-        Row {
-            spacing: 8
+        AppIcon {
+            id: appIcon
+            width: 38
+            height: 38
+            anchors.left: parent.left
+            anchors.top: parent.top
+            source: root.iconSource
+            name: root.app ? root.app.name : ""
+        }
 
-            SourceBadge {
-                source: root.app ? root.app.source : ""
-                anchors.verticalCenter: parent.verticalCenter
+        Column {
+            anchors.left: appIcon.right
+            anchors.leftMargin: 10
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 3
+
+            Row {
+                spacing: 8
+
+                SourceBadge {
+                    source: root.app ? root.app.source : ""
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    visible: root.installed
+                    text: "installed"
+                    font.family: Theme.mono
+                    font.pixelSize: 8
+                    color: Theme.green
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    visible: root.app && root.app.outOfDate === true
+                    text: "out of date"
+                    font.family: Theme.mono
+                    font.pixelSize: 8
+                    color: Theme.yellow
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    visible: root.app && root.app.installable === false
+                    text: "source unavailable"
+                    font.family: Theme.mono
+                    font.pixelSize: 8
+                    color: Theme.red
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
 
             Text {
-                visible: root.installed
-                text: "installed"
-                font.family: Theme.mono
-                font.pixelSize: 8
-                color: Theme.green
-                anchors.verticalCenter: parent.verticalCenter
+                text: root.app ? root.app.name : ""
+                width: parent.width
+                elide: Text.ElideRight
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                color: Theme.text
             }
 
             Text {
-                visible: root.app && root.app.outOfDate === true
-                text: "out of date"
-                font.family: Theme.mono
-                font.pixelSize: 8
-                color: Theme.yellow
-                anchors.verticalCenter: parent.verticalCenter
+                text: root.app ? (root.app.description || "") : ""
+                width: parent.width
+                height: 28
+                elide: Text.ElideRight
+                maximumLineCount: 2
+                wrapMode: Text.WordWrap
+                font.family: Theme.font
+                font.pixelSize: 9
+                lineHeight: 1.25
+                color: Theme.subtext
             }
 
             Text {
-                visible: root.app && root.app.installable === false
-                text: "source unavailable"
+                text: root.app
+                    ? (root.app.version
+                        ? root.app.version + (root.app.repo ? "  ·  " + root.app.repo : "")
+                        : (root.app.repo || ""))
+                    : ""
+                width: parent.width
+                elide: Text.ElideRight
                 font.family: Theme.mono
                 font.pixelSize: 8
-                color: Theme.red
-                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.dim
             }
-        }
-
-        Text {
-            text: root.app ? root.app.name : ""
-            width: parent.width
-            elide: Text.ElideRight
-            font.family: Theme.font
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            color: Theme.text
-        }
-
-        Text {
-            text: root.app ? (root.app.description || "") : ""
-            width: parent.width
-            height: 30
-            elide: Text.ElideRight
-            maximumLineCount: 2
-            wrapMode: Text.WordWrap
-            font.family: Theme.font
-            font.pixelSize: 10
-            lineHeight: 1.25
-            color: Theme.subtext
-        }
-
-        Item { width: 1; height: 2 }
-
-        Text {
-            text: root.app
-                ? (root.app.version
-                    ? root.app.version + (root.app.repo ? "  ·  " + root.app.repo : "")
-                    : (root.app.repo || ""))
-                : ""
-            width: parent.width
-            elide: Text.ElideRight
-            font.family: Theme.mono
-            font.pixelSize: 9
-            color: Theme.dim
         }
     }
 

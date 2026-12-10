@@ -24,6 +24,7 @@ ShellRoot {
     property real reveal: 0
     property int page: 0
     property string query: ""
+    property string inputText: ""
     property string filter: "all"
     property var apps: []
     property var installed: []
@@ -45,6 +46,13 @@ ShellRoot {
     property bool hiddenForAction: false
     property int hiddenPage: 0
     property string actionSource: ""
+    property bool authOpen: false
+    property string authPassword: ""
+    property string authPrompt: ""
+    property var authCommand: []
+    property string authKind: ""
+    property string authTarget: ""
+    property string authSource: ""
     property int reopenPage: 0
     property string reopenStatus: ""
     property bool reopenError: false
@@ -109,6 +117,7 @@ ShellRoot {
         Theme.reload();
         root.page = 0;
         root.query = "";
+        root.inputText = "";
         root.filter = "all";
         root.selected = null;
         root.logText = "";
@@ -159,6 +168,7 @@ ShellRoot {
         }
         if (searchField) {
             searchField.text = root.query;
+            root.inputText = root.query;
             if (index !== 2)
                 searchField.forceActiveFocus();
         }
@@ -271,11 +281,20 @@ ShellRoot {
         if (data && !data.error) root.installed = data.apps || [];
     }
 
-    function queryEdited() {
-        if (root.page === 1)
-            return;
-        if (root.page === 0)
-            searchTimer.restart();
+    function applySearch() {
+        const term = root.inputText.trim();
+        root.query = term;
+        if (root.page === 0) {
+            if (term.length === 0) root.loadPopular();
+            else root.runSearch();
+        }
+    }
+
+    function iconSource(app) {
+        if (!app || !app.icon) return "";
+        if (app.icon.indexOf("http") === 0 || app.icon.indexOf("/") === 0)
+            return app.icon;
+        return Quickshell.iconPath(app.icon, "application-x-executable");
     }
 
     function isInstalled(app) {
@@ -295,10 +314,58 @@ ShellRoot {
         root.removeConfirm = "";
     }
 
-    function actionNeedsOutside(app) {
+    function needsPassword(app) {
         if (!app) return false;
-        if (app.source === "pacman" || app.source === "aur") return true;
+        if (app.source === "pacman") return true;
         return app.source === "flatpak" && root.storeSettings.flatpakScope === "system";
+    }
+
+    function sudoCommand(kind, app) {
+        const scope = root.storeSettings.flatpakScope || "user";
+        const remote = root.storeSettings.flatpakRemote || "flathub";
+        if (app.source === "pacman") {
+            if (kind === "remove")
+                return ["sudo", "-S", "-p", "", "pacman", "-Rns", "--noconfirm", app.id];
+            return ["sudo", "-S", "-p", "", "pacman", "-S", "--needed", "--noconfirm", app.id];
+        }
+        if (app.source === "flatpak") {
+            if (kind === "remove")
+                return ["sudo", "-S", "-p", "", "flatpak", "uninstall", "--system", "-y", app.id];
+            return ["sudo", "-S", "-p", "", "flatpak", "install", "--system",
+                "--noninteractive", "-y", remote, app.id];
+        }
+        return [];
+    }
+
+    function openAuth(kind, app) {
+        root.authKind = kind;
+        root.authTarget = app.id;
+        root.authSource = app.source;
+        root.authPrompt = kind === "refresh"
+            ? "Refresh package databases"
+            : (kind === "remove" ? "Remove " : "Install ") + app.name;
+        root.authCommand = root.sudoCommand(kind, app);
+        root.authPassword = "";
+        if (authField) authField.text = "";
+        root.authOpen = true;
+        Qt.callLater(function () { if (authField) authField.forceActiveFocus(); });
+    }
+
+    function submitAuth() {
+        if (!root.authOpen || root.authPassword.length === 0)
+            return;
+        root.authOpen = false;
+        root.actionRunning = true;
+        root.actionKind = root.authKind;
+        root.actionId = root.authTarget;
+        root.actionSource = root.authSource;
+        root.logText = "";
+        root.status = "Authenticating…";
+        root.statusError = false;
+        sudoProc.running = false;
+        sudoProc.command = root.authCommand;
+        sudoProc.stdinEnabled = true;
+        sudoProc.running = true;
     }
 
     function hideForExternalAction() {
@@ -312,14 +379,18 @@ ShellRoot {
         if (root.actionRunning || !app)
             return;
         root.selected = app;
-        root.actionRunning = true;
         root.actionKind = kind;
         root.actionId = app.id;
         root.actionSource = app.source;
         root.logText = "";
         root.status = "";
         root.statusError = false;
-        if (root.actionNeedsOutside(app))
+        if (root.needsPassword(app)) {
+            root.openAuth(kind, app);
+            return;
+        }
+        root.actionRunning = true;
+        if (app.source === "aur")
             root.hideForExternalAction();
         actionProc.running = false;
         actionProc.command = [root.python, root.backendPath, kind, app.source, app.id];
@@ -329,15 +400,17 @@ ShellRoot {
     function startRefresh(source) {
         if (root.actionRunning)
             return;
-        root.actionRunning = true;
         root.actionKind = "refresh";
         root.actionId = source;
         root.actionSource = source;
         root.logText = "";
         root.status = "";
         root.statusError = false;
-        if (source === "pacman")
-            root.hideForExternalAction();
+        if (source === "pacman") {
+            root.openAuth("refresh", { source: "pacman", id: "pacman", name: "pacman databases" });
+            return;
+        }
+        root.actionRunning = true;
         actionProc.running = false;
         actionProc.command = [root.python, root.backendPath, "refresh", source];
         actionProc.running = true;
@@ -505,12 +578,6 @@ ShellRoot {
         }
     }
 
-    Timer {
-        id: searchTimer
-        interval: 300
-        onTriggered: root.runSearch()
-    }
-
     Process {
         id: detectProc
         command: [root.python, root.backendPath, "detect"]
@@ -540,6 +607,19 @@ ShellRoot {
         command: []
         stdout: SplitParser { onRead: function (line) { root.onActionLine(line) } }
         stderr: SplitParser { onRead: function (line) { root.onActionLine(line) } }
+        onExited: function (code) { root.finishAction(code === 0) }
+    }
+
+    Process {
+        id: sudoProc
+        command: []
+        stdinEnabled: true
+        stdout: SplitParser { onRead: function (line) { root.addLog(line) } }
+        stderr: SplitParser { onRead: function (line) { root.addLog(line) } }
+        onStarted: {
+            sudoProc.write(root.authPassword + "\n");
+            root.authPassword = "";
+        }
         onExited: function (code) { root.finishAction(code === 0) }
     }
 
@@ -630,17 +710,26 @@ ShellRoot {
                         margin: 48
                         pad: 10
                         blur: Theme.glassBlur * 1.4
-                        tint: Theme.glassTint * 0.55
+                        tint: Math.min(0.55, Theme.glassTint + 0.18)
                         tintColor: Theme.surface
-                        lighten: Theme.lightMode ? 0 : 0.035
+                        lighten: Theme.lightMode ? 0 : 0.02
                         grain: 0
-                        lift: Theme.glassLift * 0.7
+                        lift: Theme.glassLift * 0.8
                         strength: Theme.glassStrength
                         dark: !Theme.lightMode
                         fallbackColor: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.92)
                         z: -1
                     }
                 }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: Math.max(0, card.radius - 1)
+                color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b,
+                    Theme.lightMode ? 0.62 : 0.74)
+                z: -0.5
             }
 
             MouseArea { anchors.fill: parent }
@@ -785,7 +874,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             height: 40
                             radius: 8
-                            color: Qt.rgba(Theme.surfaceAlt.r, Theme.surfaceAlt.g, Theme.surfaceAlt.b, 0.55)
+                            color: Qt.rgba(Theme.surfaceAlt.r, Theme.surfaceAlt.g, Theme.surfaceAlt.b, 0.78)
                             border.width: 1
                             border.color: Theme.border
 
@@ -816,14 +905,10 @@ ShellRoot {
                                     background: null
                                     padding: 0
                                     onTextChanged: {
-                                        if (root.query !== text) {
-                                            root.query = text;
-                                            root.queryEdited();
-                                        }
+                                        root.inputText = text;
                                     }
                                     onAccepted: {
-                                        searchTimer.stop();
-                                        root.runSearch();
+                                        root.applySearch();
                                     }
                                 }
 
@@ -838,8 +923,9 @@ ShellRoot {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             searchField.text = "";
+                                            root.inputText = "";
                                             root.query = "";
-                                            root.queryEdited();
+                                            root.applySearch();
                                             searchField.forceActiveFocus();
                                         }
                                     }
@@ -937,6 +1023,7 @@ ShellRoot {
                                             height: grid.cellHeight - 12
                                             app: modelData
                                             installed: root.isInstalled(modelData)
+                                            iconSource: root.iconSource(modelData)
                                             selected: root.selected !== null
                                                 && root.selected.source === modelData.source
                                                 && root.selected.id === modelData.id
@@ -970,7 +1057,7 @@ ShellRoot {
                                     Layout.preferredWidth: 350
                                     Layout.fillHeight: true
                                     radius: 10
-                                    color: Qt.rgba(Theme.surfaceAlt.r, Theme.surfaceAlt.g, Theme.surfaceAlt.b, 0.72)
+                                    color: Qt.rgba(Theme.surfaceAlt.r, Theme.surfaceAlt.g, Theme.surfaceAlt.b, 0.86)
                                     border.width: 1
                                     border.color: Theme.border
 
@@ -981,6 +1068,14 @@ ShellRoot {
 
                                         RowLayout {
                                             Layout.fillWidth: true
+                                            spacing: 10
+
+                                            AppIcon {
+                                                width: 42
+                                                height: 42
+                                                source: root.iconSource(root.selected)
+                                                name: root.selected ? root.selected.name : ""
+                                            }
 
                                             Text {
                                                 Layout.fillWidth: true
@@ -1123,7 +1218,7 @@ ShellRoot {
                                     width: installedList.width
                                     height: 54
                                     radius: 8
-                                    color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.45)
+                                    color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.72)
                                     border.width: 1
                                     border.color: Theme.border
 
@@ -1132,6 +1227,13 @@ ShellRoot {
                                         anchors.leftMargin: 12
                                         anchors.rightMargin: 8
                                         spacing: 10
+
+                                        AppIcon {
+                                            width: 30
+                                            height: 30
+                                            source: root.iconSource(modelData)
+                                            name: modelData.name
+                                        }
 
                                         SourceBadge {
                                             source: modelData.source
@@ -1262,7 +1364,7 @@ ShellRoot {
                                     SettingChoice {
                                         Layout.fillWidth: true
                                         label: "Flatpak scope"
-                                        description: "User installs do not need a password. System installs use polkit."
+                                        description: "User installs do not need a password. System installs ask inside the store."
                                         options: [
                                             { value: "user", label: "User" },
                                             { value: "system", label: "System" }
@@ -1343,6 +1445,113 @@ ShellRoot {
                     }
                 }
             }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                color: Qt.rgba(0, 0, 0, 0.55)
+                visible: root.authOpen
+                z: 100
+
+                MouseArea { anchors.fill: parent }
+
+                Rectangle {
+                    width: 380
+                    height: 270
+                    anchors.centerIn: parent
+                    radius: 10
+                    color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 18
+                        spacing: 10
+
+                        Text {
+                            text: "Authentication required"
+                            font.family: Theme.font
+                            font.pixelSize: 15
+                            font.weight: Font.Bold
+                            color: Theme.text
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.authPrompt
+                            wrapMode: Text.WordWrap
+                            font.family: Theme.font
+                            font.pixelSize: 10
+                            color: Theme.subtext
+                        }
+
+                        TextField {
+                            id: authField
+                            Layout.fillWidth: true
+                            height: 36
+                            placeholderText: "Password"
+                            placeholderTextColor: Theme.dim
+                            echoMode: TextInput.Password
+                            color: Theme.text
+                            font.family: Theme.mono
+                            font.pixelSize: 12
+                            selectByMouse: true
+                            background: Rectangle {
+                                radius: 6
+                                color: Theme.surfaceAlt
+                                border.width: 1
+                                border.color: Theme.border
+                            }
+                            onTextChanged: root.authPassword = text
+                            onAccepted: root.submitAuth()
+                            Keys.onEscapePressed: {
+                                root.authOpen = false;
+                                root.authPassword = "";
+                                root.actionRunning = false;
+                                text = "";
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Your password is passed to sudo over standard input."
+                            wrapMode: Text.WordWrap
+                            font.family: Theme.mono
+                            font.pixelSize: 8
+                            color: Theme.dim
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Item { Layout.fillWidth: true }
+
+                            StoreButton {
+                                label: "Cancel"
+                                primary: false
+                                Layout.preferredWidth: 84
+                                onClicked: {
+                                    root.authOpen = false;
+                                    root.authPassword = "";
+                                    root.actionRunning = false;
+                                    if (authField) authField.text = "";
+                                }
+                            }
+
+                            StoreButton {
+                                label: "Authenticate"
+                                Layout.preferredWidth: 110
+                                enabled: root.authPassword.length > 0
+                                onClicked: root.submitAuth()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1365,8 +1574,9 @@ ShellRoot {
             root.open();
             root.switchPage(0);
             if (searchField) searchField.text = term;
+            root.inputText = term;
             root.query = term;
-            root.runSearch();
+            root.applySearch();
         }
     }
 }
