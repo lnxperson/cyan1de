@@ -42,6 +42,12 @@ ShellRoot {
     property string removeConfirm: ""
     property string searchSent: ""
     property string pendingSelect: ""
+    property bool hiddenForAction: false
+    property int hiddenPage: 0
+    property string actionSource: ""
+    property int reopenPage: 0
+    property string reopenStatus: ""
+    property bool reopenError: false
 
     readonly property var navItems: [
         { icon: "󰀻", label: "Browse", page: 0 },
@@ -277,6 +283,19 @@ ShellRoot {
         root.removeConfirm = "";
     }
 
+    function actionNeedsOutside(app) {
+        if (!app) return false;
+        if (app.source === "pacman" || app.source === "aur") return true;
+        return app.source === "flatpak" && root.storeSettings.flatpakScope === "system";
+    }
+
+    function hideForExternalAction() {
+        if (!root.shown) return;
+        root.hiddenForAction = true;
+        root.hiddenPage = root.page;
+        root.close();
+    }
+
     function startAction(kind, app) {
         if (root.actionRunning || !app)
             return;
@@ -284,9 +303,12 @@ ShellRoot {
         root.actionRunning = true;
         root.actionKind = kind;
         root.actionId = app.id;
+        root.actionSource = app.source;
         root.logText = "";
         root.status = "";
         root.statusError = false;
+        if (root.actionNeedsOutside(app))
+            root.hideForExternalAction();
         actionProc.running = false;
         actionProc.command = [root.python, root.backendPath, kind, app.source, app.id];
         actionProc.running = true;
@@ -298,9 +320,12 @@ ShellRoot {
         root.actionRunning = true;
         root.actionKind = "refresh";
         root.actionId = source;
+        root.actionSource = source;
         root.logText = "";
         root.status = "";
         root.statusError = false;
+        if (source === "pacman")
+            root.hideForExternalAction();
         actionProc.running = false;
         actionProc.command = [root.python, root.backendPath, "refresh", source];
         actionProc.running = true;
@@ -355,22 +380,31 @@ ShellRoot {
         root.actionRunning = false;
         const kind = root.actionKind;
         const target = root.actionId;
+        let message = "";
+        let failed = !ok;
         if (kind === "refresh") {
-            root.status = ok ? "Package databases refreshed" : "Refresh failed";
-            root.statusError = !ok;
+            message = ok ? "Package databases refreshed" : "Refresh failed";
         } else if (kind === "install") {
-            root.status = ok ? "Installed " + target : "Install failed; see the log";
-            root.statusError = !ok;
+            message = ok ? "Installed " + target : "Install failed; see the log";
             if (ok && root.selected && root.selected.id === target) {
                 root.selected = Object.assign({}, root.selected, { installed: true });
             }
         } else if (kind === "remove") {
-            root.status = ok ? "Removed " + target : "Remove failed; see the log";
-            root.statusError = !ok;
+            message = ok ? "Removed " + target : "Remove failed; see the log";
             if (ok && root.selected && root.selected.id === target) {
                 root.selected = Object.assign({}, root.selected, { installed: false });
             }
         }
+        if (root.hiddenForAction) {
+            root.hiddenForAction = false;
+            root.reopenPage = root.hiddenPage;
+            root.reopenStatus = message;
+            root.reopenError = failed;
+            reopenTimer.restart();
+            return;
+        }
+        root.status = message;
+        root.statusError = failed;
         if (ok) {
             root.loadInstalled();
             if (root.page === 0) {
@@ -446,6 +480,17 @@ ShellRoot {
         id: confirmTimer
         interval: 3500
         onTriggered: root.removeConfirm = ""
+    }
+
+    Timer {
+        id: reopenTimer
+        interval: 320
+        onTriggered: {
+            root.open();
+            root.switchPage(root.reopenPage);
+            root.status = root.reopenStatus;
+            root.statusError = root.reopenError;
+        }
     }
 
     Timer {
@@ -1288,6 +1333,9 @@ ShellRoot {
         function close(): void { root.close() }
         function toggle(): void { root.toggle() }
         function page(index: int): void { root.open(); root.switchPage(index); }
+        function install(): void {
+            if (root.selected) root.startAction("install", root.selected);
+        }
         function select(source: string, id: string): void {
             root.open();
             root.switchPage(0);
